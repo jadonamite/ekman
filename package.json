@@ -1,0 +1,23 @@
+{
+  "name": "ekman",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "demo": "node scripts/demo.mjs",
+    "deploy:testnet": "node scripts/deploy.mjs",
+    "keeper": "node scripts/keeper.mjs",
+    "verify": "node scripts/verify.mjs",
+    "keepalive": "node scripts/keepalive.mjs",
+    "dev": "pnpm --filter @ekman/web dev",
+    "build:web": "pnpm --filter @ekman/web build",
+    "test": "cargo test --workspace"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "license": "MIT",
+  "packageManager": "pnpm@11.24.0"
+}

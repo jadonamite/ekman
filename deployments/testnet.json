@@ -1,0 +1,289 @@
+{
+  "network": "testnet",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "passphrase": "Test SDF Network ; September 2015",
+  "treasury": "CBHKNV3HZF5B3O6YOHKPZS4IHUSB3X5BQH2EN63H2U7WYZIFVIDRCE7I",
+  "desk": "CDRGIWQHCUGE3N6EQFQGHC3LWV2B636SQIEQD4Z44CJOW3CX2I624I7M",
+  "cash": "CBRK5NSROMHK6SSPP2FBPJ74HATKHUNQJC73CALM5AVMNCCWHNSIWONQ",
+  "share": "CADDC6B7YN3BEO75CMMK7RZRJZ3SL6PMALJGGDECUNCRJSSE4GWVP256",
+  "cashCode": "USDC",
+  "shareCode": "EKFUND",
+  "shareIssuer": "GD5DOOROBN4WLZWM23KPOIP2OH624A7HITLAY2ITFOSFH4BRE5EZQAOB",
+  "owner": "GDBWGEEOUUR552N5TFEQIHJ53TV65LIOHB663F7GLVL5XIT6EOELIPW2",
+  "deskAdmin": "GBAFSLZIU5MDB54KXGZFQ2AUHQIYU4ENQEDZEEQHHQQZ6JCUNT4VUBTI",
+  "treasuryWasm": "26a1ccffccb27471cae093c5aa5135e217ed36eb8ab0e1725510c9180ab28a32",
+  "deskWasm": "140a5ce494dc3a6f5a56d2b6ba935eb2da8dfb55f275f1dbc4672ed876e71c32",
+  "deployedAt": "2026-12-23T06:05:33.894Z",
+  "transactions": [
+    {
+      "label": "Restrict the fund share: approval, freeze and clawback on",
+      "hash": "2a6b252bc7dbd4ef1214e8bd10a2cb37f51d1fb4bf35f897dd62fccc6eef1adf",
+      "at": 1798005838
+    },
+    {
+      "label": "Payee payroll accepts test dollars",
+      "hash": "174b4b5d74ca3ff8a791e404d5468ac366c3efb8ae554d487a1f6d64ab9fedeb",
+      "at": 1798005843
+    },
+    {
+      "label": "Payee supplier accepts test dollars",
+      "hash": "17581d5990c77750c33c0912a53daa82183b8419818c6808cf02807b23e34e79",
+      "at": 1798005848
+    },
+    {
+      "label": "Payee contractor accepts test dollars",
+      "hash": "3504c0b001a8bfec74ee75891d1d5eaf3ffa196115625fcf7eb023ef7c00baf8",
+      "at": 1798005853
+    },
+    {
+      "label": "Create the test dollar contract",
+      "hash": "3863fb12c050b642c25b62eb18563fffd39cbe395f8be552ecf278178ec0dbcd",
+      "at": 1798005858
+    },
+    {
+      "label": "Create the fund share contract",
+      "hash": "b9ba81bc4f65bf3343d439ab4edb1377866c1ba6b767615255e18d7ff7420b83",
+      "at": 1798005863
+    },
+    {
+      "label": "Deploy the fund desk",
+      "hash": "2dc39974b34bd49f3f75c09dd4ddace1cc99a47b7bec95f682e2c6e5f04721d5",
+      "at": 1798005868
+    },
+    {
+      "label": "Hand the fund share to the desk",
+      "hash": "cf077247371573c925e4f72644084738610e68073d5834627e66eb71a0cd014a",
+      "at": 1798005873
+    },
+    {
+      "label": "Open the fund desk",
+      "hash": "686e5a219fd12e1e9b34708823afa724f1e9f8e32bc60148676ee33d220fe7fa",
+      "at": 1798005878
+    },
+    {
+      "label": "Deploy the treasury",
+      "hash": "162a2a07fddd3c36e751e6417f6bfb01256bb66a4a50153163f666bd9d7cf9e9",
+      "at": 1798005883
+    },
+    {
+      "label": "The fund approves the treasury",
+      "hash": "54be2fbeeebd92c5dd70ef5ac9dc1173d44ee0833e8c8847799480fd500ccc57",
+      "at": 1798005888
+    },
+    {
+      "label": "Schedule 12400 for supplier",
+      "hash": "6b6fb0379f769b17410f8df3861340c0e950bd071663e02faf17eef2c9a0079f",
+      "at": 1798005893
+    },
+    {
+      "label": "Schedule 86250 for payroll",
+      "hash": "3771711ec8a1408ef63e521b8b7b45a0ccf1af1591df5d7875e5b66c3f230531",
+      "at": 1798005898
+    },
+    {
+      "label": "Schedule 9800 for supplier",
+      "hash": "1691e55bdd84d1b133859071c7c502ed5460785bcff1397a927bb322b79578ca",
+      "at": 1798005903
+    },
+    {
+      "label": "Schedule 41500 for payroll",
+      "hash": "172593865dd5ac0ecc2e76a9b41ce757aac5e98e42b08aae01fdb24811450089",
+      "at": 1798005908
+    },
+    {
+      "label": "Schedule 27300 for contractor",
+      "hash": "e4f7fc29f742ccaf52ca651da20c41d2027c2c3bcd145abd4bf31a8dac063a48",
+      "at": 1798005913
+    },
+    {
+      "label": "Schedule 38000 for payroll",
+      "hash": "3016e1312257c7aadcb305b9eaec4d0ca51319dc675816bef78784c4f6fd23f3",
+      "at": 1798005918
+    },
+    {
+      "label": "Give the fund desk test dollars",
+      "hash": "146532b0cedc40109268b6c22001250212ae79997e2706550e35922ff89ab8c1",
+      "at": 1798005923
+    },
+    {
+      "label": "Give the treasury test dollars",
+      "hash": "5760e5410ed9fb0a5e0a0078b402812b383775f4569a8c1cb2e0c9fb8c36bdfa",
+      "at": 1798005928
+    },
+    {
+      "label": "First sweep",
+      "hash": "9e90a10d1062bdcd2a7da739dd7ebf96d6717a3595492c84faa6d5d40ad7e942",
+      "at": 1798005933
+    },
+    {
+      "label": "Schedule 19,000 for supplier",
+      "hash": "5fb87ed75db2d4fb3d79d9c18eda257734bf14557c1e1e00da6481c4695a6754",
+      "at": 1798009678
+    },
+    {
+      "label": "The fund freezes the treasury",
+      "hash": "679834158e73b7b5b9f1ddca171ee6e6b87d2c83a5b1fdd078cd5ab7c1b7dee0",
+      "at": 1798009683
+    },
+    {
+      "label": "The fund approves the treasury again",
+      "hash": "8df6f3ce4b9271f8c75ffaa6911b4b92d3d9ea54a02db4521ee5a802490fe32e",
+      "at": 1798010053
+    },
+    {
+      "label": "Strike NAV 1.000137 for fund day 0",
+      "hash": "d79d69aa236ee3fb88847886e54a04e68b88d885a8fb60cd4218487aaf8e25f3",
+      "at": 1798006148
+    },
+    {
+      "label": "Sweep: settle 1 order",
+      "hash": "b74fa39f36a351d1937f1c223217dd55ca00ae358fa880eb32ed8609eed1fc61",
+      "at": 1798006278
+    },
+    {
+      "label": "Pay payout 1 (12,400)",
+      "hash": "254cf25b25923f44b91740806ee8e8b2cd97ccc75630f589dc9f2a86d0d44956",
+      "at": 1798006388
+    },
+    {
+      "label": "Strike NAV 1.000274 for fund day 1",
+      "hash": "6322d8332bd9ba056c7fc0ea6fc72262bfe923494e3b4341cf03159e9f816366",
+      "at": 1798006448
+    },
+    {
+      "label": "Sweep: redeem 9,797.316",
+      "hash": "8dd5c5f5582183bb566a7a0ad8cfab9426e6eb0756d97ce4812771460068ecb2",
+      "at": 1798006578
+    },
+    {
+      "label": "Pay payout 2 (86,250)",
+      "hash": "b07f5cd3eabb49751659b4787aabfe858129018abd5cac52113e73b491d1eab8",
+      "at": 1798006663
+    },
+    {
+      "label": "Strike NAV 1.000411 for fund day 2",
+      "hash": "24424bb7dce55e475975fa03241cfaed0ecefe4fa4cad47139c761c976e28949",
+      "at": 1798006753
+    },
+    {
+      "label": "Sweep: settle 1 order",
+      "hash": "abf99de17db278c34600d58115141e11610a88df66654ed48e9ff4b29ee47df2",
+      "at": 1798006868
+    },
+    {
+      "label": "Strike NAV 1.000548 for fund day 3",
+      "hash": "9655c31d7fd8356b0487ecfe8909086b4e0cdd614b9f3246ade197f17c8c65f9",
+      "at": 1798007048
+    },
+    {
+      "label": "Sweep: redeem 41,475.929",
+      "hash": "c8a70db4d34480d2a4eab2ade69bfc59bf7442333d1aff81878dae8c6482b022",
+      "at": 1798007168
+    },
+    {
+      "label": "Pay payout 3 (9,800)",
+      "hash": "7b74a0092bd0c7dd728abb5db8efe3fa8d683cf6a385506a678da8e27adfe4e8",
+      "at": 1798007258
+    },
+    {
+      "label": "Strike NAV 1.000685 for fund day 4",
+      "hash": "5e38e2e8977ed95ab9776466431e0cfccf59c0adb66d1db35101657fe73e1254",
+      "at": 1798007353
+    },
+    {
+      "label": "Sweep: settle 1 order",
+      "hash": "e1fbe13df828e156a646a9447c1c9607d10cb9eb36f8f226eec02d4360ed4422",
+      "at": 1798007473
+    },
+    {
+      "label": "Strike NAV 1.000822 for fund day 5",
+      "hash": "b0c8c0ee588f388bd3e1aa14aab3d17d520ad98be5b74a11defcd24b12468cfc",
+      "at": 1798007653
+    },
+    {
+      "label": "Pay payout 4 (41,500)",
+      "hash": "4fc7d1aa79aa14d42e3bccb3684c977460685a07492c23f3ef3cb9db7f945fa3",
+      "at": 1798007863
+    },
+    {
+      "label": "Strike NAV 1.0009591 for fund day 6",
+      "hash": "ddf6e3af5236ba008e6ef0d2dfe592b5486697f0828debadff62f5f2fd5563ed",
+      "at": 1798007948
+    },
+    {
+      "label": "Sweep: redeem 27,268.165",
+      "hash": "9b12a11979453510bcc494c06a08a867078a4adbea10087b569a7e1db5a69030",
+      "at": 1798008068
+    },
+    {
+      "label": "Strike NAV 1.0010962 for fund day 7",
+      "hash": "b426db5c4af33616c99345bd389eb8594d6b4fb268f744206d9aeca0cddc07be",
+      "at": 1798008253
+    },
+    {
+      "label": "Sweep: settle 1 order",
+      "hash": "b5fb21400cb0e488eefdb75c69a046e0e91a1528077b2b4885b4161088982973",
+      "at": 1798008373
+    },
+    {
+      "label": "Sweep: redeem 37,954.656",
+      "hash": "9fb44ac035994c08fe064d3a1d762dcc31b09f632564d7bfd66e4b869c4f6391",
+      "at": 1798009258
+    },
+    {
+      "label": "Pay payout 5 (27,300)",
+      "hash": "f0e5c946cdd4ea6d03cc3bb3360ee64d5aa12d28f66bcc501ebb495b932410c7",
+      "at": 1798009263
+    },
+    {
+      "label": "Strike NAV 1.0012333 for fund day 11",
+      "hash": "a665b187d14852caafba1584981d353b850ba4d2012f5254cc776f04d443844a",
+      "at": 1798009448
+    },
+    {
+      "label": "Sweep: settle 1 order",
+      "hash": "ff78cd39bb21c9d11ca89bccc2c0ec32ebbca0f8b56a7f719ca60c223050ae18",
+      "at": 1798009568
+    },
+    {
+      "label": "Pay payout 6 (38,000)",
+      "hash": "571bfbd4fccbce996acf25f744bfd773c6ccb6e05b25daef348b60ab7f2ba984",
+      "at": 1798009663
+    },
+    {
+      "label": "Strike NAV 1.0013704 for fund day 12",
+      "hash": "da6daf54851526be7b5cbc8a73c29adf93d21f8e69eea574029f927840eef7d4",
+      "at": 1798009748
+    },
+    {
+      "label": "Strike NAV 1.0015075 for fund day 13",
+      "hash": "facc198d906682d072e0adf99a4fe13a6487131fc1652349ab59be77066f56bf",
+      "at": 1798010058
+    },
+    {
+      "label": "Sweep: redeem 18,966.205",
+      "hash": "b5245d51f95632988aaca83ced9c5bac887159acf1edb68f81410de9330073d6",
+      "at": 1798010168
+    },
+    {
+      "label": "Strike NAV 1.0016447 for fund day 14",
+      "hash": "9e824148ab8b2b6a8b9a7fe092c42210f6142ea350ca0bee150f4a6da06c3550",
+      "at": 1798010353
+    },
+    {
+      "label": "Sweep: settle 1 order",
+      "hash": "42513eb9cf4bcbfbd1bbee9b04bfbb1b0cd856914b6278b7265f4d1506c0b056",
+      "at": 1798010468
+    },
+    {
+      "label": "Strike NAV 1.0017819 for fund day 15",
+      "hash": "8fceebf350979b99dbafcfcac90ea77ce726aeae49b9388b32d9ee28bf57dde9",
+      "at": 1798010658
+    },
+    {
+      "label": "Pay payout 7 (19,000)",
+      "hash": "776a3ac7d5dbbd1971591ebe05edea149487636ad9218d4d4f424ef8a2649e29",
+      "at": 1798010878
+    }
+  ]
+}
