@@ -1,0 +1,14 @@
+target/
+target-*/
+node_modules/
+.next/
+.env*
+!.env.example
+.demo/
+deployments/local.json
+workbench/
+*.log
+.DS_Store
+test_snapshots/
+*.tsbuildinfo
+next-env.d.ts
