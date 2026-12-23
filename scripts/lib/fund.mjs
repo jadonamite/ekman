@@ -165,8 +165,12 @@ export class Fund {
     return [...this.treasuries.values()].findLast((t) => t.owner === owner) ?? null;
   }
 
-  /** Deploys a treasury that `owner` controls, approves it at the fund and gives it test dollars. */
-  async open(owner) {
+  /**
+   * Deploys a treasury that `owner` controls, approves it at the fund and gives it test dollars.
+   * `onStep` hears which of these is still under way: "create", "approve", "fund", then "record".
+   */
+  async open(owner, onStep = () => {}) {
+    onStep("create");
     const { contractId } = await this.lanes.run("opener", () =>
       deployContract(
         this.server,
@@ -175,11 +179,13 @@ export class Fund {
         treasuryArgs({ owner, cash: this.cash, share: this.share, desk: this.desk }),
       ),
     );
+    onStep("approve");
     const at = Math.floor(Date.now() / 1000);
     await Promise.all([
-      this.send("deskAdmin", call(this.desk, "approve", [arg.address(contractId)])),
+      this.send("deskAdmin", call(this.desk, "approve", [arg.address(contractId)])).then(() => onStep("fund")),
       this.mint(contractId, TREASURY_CASH),
     ]);
+    onStep("record");
     // Recorded last, so a treasury on the list is always ready to use.
     // An entry holds 64 bytes, so the time is written in base 36.
     await this.record(contractId, `${at.toString(36)} ${owner}`);

@@ -1,5 +1,6 @@
 import http from "node:http";
 import { StrKey } from "@stellar/stellar-sdk";
+import { visitorOf } from "./lib/caller.mjs";
 import { deploymentPath, readDeploymentFile } from "./lib/deployment.mjs";
 import { Fund, KEEPER_ROLES } from "./lib/fund.mjs";
 import { Keeper } from "./lib/keeper.mjs";
@@ -29,14 +30,18 @@ let fund = null;
 let problem = null;
 let lastRound = 0;
 const opening = new Map();
+/** The step each opening has reached, by owner. */
+const steps = new Map();
 const keepers = new Map();
 const nextLook = new Map();
 const keeperLanes = new Lanes();
 
 class Refusal extends Error {
-  constructor(status, message) {
+  /** `retry` tells the caller that the same request will work shortly. */
+  constructor(status, message, retry) {
     super(message);
     this.status = status;
+    this.retry = retry;
   }
 }
 
@@ -47,20 +52,31 @@ async function open(owner, visitor) {
   if (fund.treasuries.size + opening.size >= MAX_TREASURIES) {
     throw new Refusal(503, "Every test treasury has been taken. The recorded proof run is still open to explore.");
   }
-  if (!perVisitor.take(visitor) || !overall.take("all")) {
-    throw new Refusal(429, "Too many treasuries were opened in the last hour. Try again later.");
+  const allowed = perVisitor.take(visitor);
+  if (!allowed || !overall.take("all")) {
+    if (allowed) perVisitor.undo(visitor);
+    throw new Refusal(
+      429,
+      allowed
+        ? `Ekman has opened ${overall.max} treasuries in the last hour, which is its limit.`
+        : `This network has opened ${perVisitor.max} treasuries in the last hour, which is the limit.`,
+    );
   }
   const job = (async () => {
     // The owner's account needs test XLM to pay for its own transactions.
-    const [treasury] = await Promise.all([fund.open(owner), fundWithFriendbot(owner)]);
+    const [treasury] = await Promise.all([fund.open(owner, (step) => steps.set(owner, step)), fundWithFriendbot(owner)]);
     log(`Opened ${treasury.id}`);
     return treasury;
   })();
   opening.set(owner, job);
   try {
     return await job;
+  } catch (err) {
+    perVisitor.undo(visitor);
+    throw err;
   } finally {
     opening.delete(owner);
+    steps.delete(owner);
   }
 }
 
@@ -166,12 +182,6 @@ async function readBody(req) {
   }
 }
 
-/** The visitor's address, as told by the hosting proxy. `overall` still holds if it is made up. */
-const visitorOf = (req) =>
-  req.headers["cf-connecting-ip"] ||
-  String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() ||
-  req.socket.remoteAddress;
-
 async function answer(req) {
   const { pathname } = new URL(req.url, "http://service");
   // Uptime checks often ask with HEAD.
@@ -179,7 +189,7 @@ async function answer(req) {
     const late = fund !== null && Date.now() - lastRound > 5 * 60_000 && lastRound > 0;
     return [late ? 503 : 200, { ready: fund !== null, treasuries: fund?.treasuries.size ?? 0, problem }];
   }
-  if (!fund) throw new Refusal(503, "The service is starting. Try again in a minute.");
+  if (!fund) throw new Refusal(503, "The service is starting.", true);
   if (req.method === "GET" && pathname === "/fund") return [200, fund.describe()];
   const [, path, id] = pathname.split("/");
   if (path === "treasuries" && req.method === "GET" && id) {
@@ -192,7 +202,10 @@ async function answer(req) {
     if (typeof owner !== "string" || !StrKey.isValidEd25519PublicKey(owner)) {
       throw new Refusal(400, "The owner has to be a Stellar account address.");
     }
-    return [201, await open(owner, visitorOf(req))];
+    return [201, await open(owner, await visitorOf(req))];
+  }
+  if (path === "openings" && req.method === "GET" && id) {
+    return [200, { step: fund.treasuryOf(id) ? "done" : (steps.get(id) ?? null) }];
   }
   if (path === "wake" && req.method === "POST" && fund.treasuries.has(id)) {
     nextLook.delete(id);
@@ -218,7 +231,8 @@ const server = http.createServer(async (req, res) => {
   } catch (err) {
     if (!(err instanceof Refusal)) log(`${req.method} ${req.url}: ${err.message.slice(0, 300)}`);
     send(err.status ?? 502, {
-      error: err instanceof Refusal ? err.message : "Stellar's testnet did not accept that. Wait a few seconds and try again.",
+      error: err instanceof Refusal ? err.message : "Stellar's testnet did not accept that.",
+      retry: err.retry,
     });
   }
 });

@@ -32,9 +32,10 @@ export default function PrivacyPage() {
 
       <h2>What your browser contacts</h2>
       <p>
-        Pages, fonts and data come from this site. Opening a treasury also contacts our own service, hosted on Render, which
-        keeps your IP address in memory for up to an hour to limit how many treasuries one visitor can open. Our server reads the contracts from a Stellar testnet RPC, so that
-        service sees our server and not you. Like any web host, the server that delivers these pages receives your IP
+        Pages, fonts and data come from this site. When you open a treasury, our server passes your
+        test address and IP address to our own service, hosted on Render. It keeps the IP address in memory for up to an
+        hour to limit how many treasuries one visitor can open. Our server also reads the contracts from a Stellar testnet
+        RPC, which sees our server and not you. Like any web host, the server that delivers these pages receives your IP
         address with each request.
       </p>
 

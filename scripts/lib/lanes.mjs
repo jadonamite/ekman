@@ -31,4 +31,11 @@ export class Limit {
     this.#uses.set(key, [...recent, now]);
     return true;
   }
+
+  /** Gives back the latest use, for something that did not work out. */
+  undo(key) {
+    const times = this.#uses.get(key)?.slice(0, -1);
+    if (times?.length) this.#uses.set(key, times);
+    else this.#uses.delete(key);
+  }
 }

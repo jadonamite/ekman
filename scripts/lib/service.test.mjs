@@ -41,3 +41,11 @@ test("a limit counts per key and frees up after its window", () => {
   assert.ok(limit.take("b", 2));
   assert.ok(limit.take("a", 1_001));
 });
+
+test("a use that is given back can be taken again", () => {
+  const limit = new Limit(1, 1_000);
+  assert.ok(limit.take("a", 0));
+  limit.undo("a");
+  assert.ok(limit.take("a", 1));
+  assert.ok(!limit.take("a", 2));
+});

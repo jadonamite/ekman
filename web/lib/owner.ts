@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { OWNER_KEY } from "./consent-key";
 
-const SERVICE_URL = (process.env.NEXT_PUBLIC_EKMAN_SERVICE_URL ?? "").replace(/\/+$/, "");
-export const canOpen = SERVICE_URL !== "";
+export const canOpen = Boolean(process.env.NEXT_PUBLIC_EKMAN_SERVICE_URL);
 
 /** The treasury this browser opened. `secret` is set only for a test key made here. */
 export interface Owner {
@@ -40,6 +39,9 @@ export function useOwner(): Owner | null {
 /** The network ran the transaction and rejected it, so nothing changed. */
 class FailedOnNetwork extends Error {}
 
+/** No answer came back, so asking again is safe. */
+class Unreachable extends Error {}
+
 async function post<T>(url: string, body: object): Promise<T> {
   let res: Response;
   try {
@@ -49,10 +51,11 @@ async function post<T>(url: string, body: object): Promise<T> {
       body: JSON.stringify(body),
     });
   } catch {
-    throw new Error("Could not reach the service. It may be waking up, so try again in a minute.");
+    throw new Unreachable("Could not reach Ekman. Check your internet connection and try again.");
   }
-  const json = (await res.json().catch(() => ({}))) as T & { error?: string; failed?: boolean };
+  const json = (await res.json().catch(() => ({}))) as T & { error?: string; failed?: boolean; retry?: boolean };
   if (json.failed) throw new FailedOnNetwork(json.error);
+  if (json.retry) throw new Unreachable(json.error);
   if (!res.ok) throw new Error(json.error ?? "That did not go through. Try again.");
   return json;
 }
@@ -71,6 +74,22 @@ async function walletAddress(passphrase: string): Promise<string> {
 
 const TESTNET = "Test SDF Network ; September 2015";
 
+const KEEP_ASKING_MS = 120_000;
+const ASK_AGAIN_MS = 3_000;
+
+/** Asks for the treasury until there is an answer. Asking twice never opens two. */
+async function requestTreasury(owner: string): Promise<string> {
+  const giveUp = Date.now() + KEEP_ASKING_MS;
+  for (;;) {
+    try {
+      return (await post<{ id: string }>("/api/open", { owner })).id;
+    } catch (err) {
+      if (!(err instanceof Unreachable) || Date.now() > giveUp) throw err;
+      await new Promise((resolve) => setTimeout(resolve, ASK_AGAIN_MS));
+    }
+  }
+}
+
 /** Opens a treasury owned by a new key kept in this browser, or by the visitor's wallet. */
 export async function openTreasury(kind: "guest" | "wallet"): Promise<Owner> {
   let owner: Owner;
@@ -88,7 +107,7 @@ export async function openTreasury(kind: "guest" | "wallet"): Promise<Owner> {
       save(owner);
     }
   }
-  const { id } = await post<{ id: string }>(`${SERVICE_URL}/treasuries`, { owner: owner.address });
+  const id = await requestTreasury(owner.address);
   owner = { ...owner, treasury: id };
   save(owner);
   return owner;
@@ -114,18 +133,16 @@ async function signAndSend(owner: Owner, action: string, body: object): Promise<
     if (res.error || !res.signedTxXdr) throw new Error("The transaction was not signed in Varial.");
     signed = res.signedTxXdr;
   }
-  return (await post<{ hash: string }>("/api/tx/send", { xdr: signed })).hash;
+  return (await post<{ hash: string }>("/api/tx/send", { xdr: signed, treasury: owner.treasury })).hash;
 }
 
 /**
- * Carries out an owner's action and tells the service to look at the treasury. If the treasury
- * changed while the action was on its way, it is prepared and signed once more.
+ * Carries out an owner's action. If the treasury changed while the action was on its way, it is
+ * prepared and signed once more.
  */
 export async function act(owner: Owner, action: string, body: object): Promise<string> {
-  const hash = await signAndSend(owner, action, body).catch((err) => {
+  return signAndSend(owner, action, body).catch((err) => {
     if (err instanceof FailedOnNetwork) return signAndSend(owner, action, body);
     throw err;
   });
-  void fetch(`${SERVICE_URL}/wake/${owner.treasury}`, { method: "POST" }).catch(() => {});
-  return hash;
 }

@@ -1,7 +1,7 @@
 import { Transaction } from "@stellar/stellar-sdk";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { rpcServer } from "@/lib/clients";
-import { hostedFund, SERVICE_URL } from "@/lib/hosted";
+import { hostedFund, isTreasuryId, SERVICE_URL } from "@/lib/hosted";
 
 export const maxDuration = 120;
 
@@ -13,10 +13,13 @@ export async function POST(request: Request) {
   const refuse = (error: string, status: number) => NextResponse.json({ error }, { status });
   if (!SERVICE_URL) return refuse("This site has no hosted treasuries.", 404);
   let tx: Transaction;
+  let treasury: unknown;
   const fund = await hostedFund().catch(() => null);
   if (!fund) return refuse("The service is starting. Try again in a minute.", 503);
   try {
-    const { xdr } = (await request.json()) as { xdr: string };
+    const body = (await request.json()) as { xdr: string; treasury?: unknown };
+    const { xdr } = body;
+    treasury = body.treasury;
     if (typeof xdr !== "string" || xdr.length > 50_000) throw new Error();
     tx = new Transaction(xdr, fund.passphrase);
     if (tx.operations.length !== 1 || tx.operations[0].type !== "invokeHostFunction") throw new Error();
@@ -41,7 +44,13 @@ export async function POST(request: Request) {
         nextSend = Date.now() + RESEND_MS;
       }
       const result = await server.getTransaction(hash);
-      if (result.status === "SUCCESS") return NextResponse.json({ hash });
+      if (result.status === "SUCCESS") {
+        // The service looks at the treasury now instead of at its next round.
+        if (isTreasuryId(treasury)) {
+          after(() => fetch(`${SERVICE_URL}/wake/${treasury}`, { method: "POST", signal: AbortSignal.timeout(8_000) }).catch(() => {}));
+        }
+        return NextResponse.json({ hash });
+      }
       if (result.status === "FAILED") {
         console.error("[tx]", hash, JSON.stringify(result.resultXdr));
         // A failed transaction changed nothing, so the browser may prepare a new one.
