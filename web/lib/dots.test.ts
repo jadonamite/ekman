@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buckets, dotsFor, dotValue, GLYPH_ROWS, stackDots, textDots } from "./dots.ts";
+import { bandDots, buckets, dotsFor, dotValue, GLYPH_ROWS, partDots, textDots } from "./dots.ts";
 
 const flow = {
   start: 0,
@@ -34,12 +34,36 @@ test("each stretch shows its closing balance, and every payout lands in one stre
   assert.deepEqual(list.map((b) => b.payouts.length), [1, 0, 0, 0]);
 });
 
-test("columns stack cash below fund shares and mark payouts on the first row", () => {
-  const { dots, per } = stackDots(buckets(flow, 4), 13, null);
-  assert.equal(per, 10);
-  const column = (c: number) => Array.from({ length: 13 }, (_, r) => dots[r * 4 + c]);
-  assert.equal(column(0)[0], "ink");
-  assert.equal(column(1).filter((d) => d === "cash").length, 2);
-  assert.equal(column(1).filter((d) => d === "shares").length, 8);
-  assert.equal(column(1)[12], "cash");
+const column = (dots: unknown[], cols: number, c: number) => dots.filter((d, i) => d && i % cols === c);
+
+test("the top dot shows how full it is, in quarters", () => {
+  assert.deepEqual(partDots(20, 10), [1, 1]);
+  assert.deepEqual(partDots(25, 10), [1, 1, 0.5]);
+  assert.deepEqual(partDots(0.01, 10), [0.3]);
+  assert.deepEqual(partDots(0, 10), []);
+});
+
+test("5,002 and 10,887 look different when the peak is 245,000", () => {
+  const { dots, per } = bandDots([245_000, 5_002, 10_887].map((amount) => ({ amount })), "cash", 9, null);
+  assert.equal(per, 30_000);
+  assert.deepEqual(column(dots, 3, 1), ["cash/0.30"]);
+  assert.deepEqual(column(dots, 3, 2), ["cash/0.50"]);
+});
+
+test("each band has its own scale, and an empty one has none", () => {
+  const list = buckets(flow, 4);
+  assert.equal(bandDots(list.map((b) => ({ amount: b.cash })), "cash", 10, null).per, 2);
+  assert.equal(bandDots(list.map((b) => ({ amount: b.fund })), "shares", 10, null).per, 8);
+  assert.equal(bandDots([{ amount: 0 }], "ink", 10, null).per, null);
+});
+
+test("the missing part of a payout is critical, on top of the part that is met", () => {
+  const { dots } = bandDots([{ amount: 50, missing: 20 }, { amount: 50, missing: 50 }, { amount: 30, missing: 1 }], "ink", 5, null);
+  assert.deepEqual(column(dots, 3, 0), ["critical", "critical", "ink", "ink", "ink"]);
+  assert.deepEqual(column(dots, 3, 1), Array(5).fill("critical"));
+  assert.deepEqual(column(dots, 3, 2), ["critical", "ink", "ink"]);
+});
+
+test("columns that are not being read are dimmed", () => {
+  assert.deepEqual(bandDots([{ amount: 1 }, { amount: 1 }], "cash", 1, 0).dots, ["cash", "cash/0.40"]);
 });

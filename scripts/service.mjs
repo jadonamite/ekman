@@ -174,7 +174,8 @@ const visitorOf = (req) =>
 
 async function answer(req) {
   const { pathname } = new URL(req.url, "http://service");
-  if (req.method === "GET" && (pathname === "/healthz" || pathname === "/")) {
+  // Uptime checks often ask with HEAD.
+  if (["GET", "HEAD"].includes(req.method) && (pathname === "/healthz" || pathname === "/")) {
     const late = fund !== null && Date.now() - lastRound > 5 * 60_000 && lastRound > 0;
     return [late ? 503 : 200, { ready: fund !== null, treasuries: fund?.treasuries.size ?? 0, problem }];
   }

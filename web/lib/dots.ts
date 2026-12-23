@@ -69,17 +69,41 @@ export function buckets(flow: Flow, count: number): Bucket[] {
   });
 }
 
-/** Stacked columns, cash below and fund shares on top. The first row marks payouts. */
-export function stackDots(list: Bucket[], rows: number, active: number | null): { dots: Dot[]; per: number } {
-  const cols = list.length;
-  const per = dotValue(Math.max(...list.map((b) => b.cash + b.fund)), rows - 3);
+/** How strongly the top dot is lit when it stands for a quarter, half, three quarters or all of a dot. */
+const PART = [0.3, 0.5, 0.7, 1];
+
+/** Strengths of the dots for an amount, bottom up. The top dot is fainter when it is only part full. */
+export function partDots(amount: number, per: number): number[] {
+  const quarters = Math.ceil((amount / per) * 4 - 1e-6);
+  if (!(amount > 0)) return [];
+  const count = Math.max(1, Math.ceil(quarters / 4));
+  return Array.from({ length: count }, (_, i) => PART[Math.min(4, Math.max(1, quarters - i * 4)) - 1]);
+}
+
+/**
+ * One amount per column on the band's own scale. The missing part of a column is on top, in
+ * critical and always at full strength. `per` is null when every column is empty.
+ */
+export function bandDots(
+  columns: { amount: number; missing?: number }[],
+  tone: string,
+  rows: number,
+  active: number | null,
+): { dots: Dot[]; per: number | null } {
+  const cols = columns.length;
   const dots: Dot[] = Array<Dot>(cols * rows).fill(null);
-  list.forEach((b, c) => {
-    const dim = active !== null && active !== c ? "/0.35" : "";
-    const cash = dotsFor(b.cash, per);
-    const total = Math.min(rows - 1, cash + dotsFor(b.fund, per));
-    for (let i = 0; i < total; i++) dots[(rows - 1 - i) * cols + c] = (i < cash ? "cash" : "shares") + dim;
-    dots[c] = b.payouts.length ? (b.payouts.some((p) => p.missing > 0) ? "critical" : "ink") : undefined;
+  const max = Math.max(...columns.map((c) => c.amount));
+  if (!(max > 0)) return { dots, per: null };
+  const per = dotValue(max, rows);
+  columns.forEach(({ amount, missing = 0 }, c) => {
+    const parts = partDots(amount, per);
+    const met = parts.length - dotsFor(missing, per);
+    parts.forEach((part, i) => {
+      const short = i >= met;
+      const full = short ? 1 : part;
+      const strength = active !== null && active !== c ? Math.max(0.2, full * 0.4) : full;
+      dots[(rows - 1 - i) * cols + c] = (short ? "critical" : tone) + (strength < 1 ? `/${strength.toFixed(2)}` : "");
+    });
   });
   return { dots, per };
 }

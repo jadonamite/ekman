@@ -23,7 +23,10 @@ import { flowAhead, flowSoFar } from "@/lib/flow";
 import type { HistoryEntry, Order, Overview, Panel, Payout, TreasurySnapshot } from "@/lib/types";
 import { act, useOwner } from "@/lib/owner";
 import { AddPayoutForm } from "./add-payout";
-import { CashCard, CutoffCard, PayoutsCard, PilesCard } from "./dot-cards";
+import { CashCard } from "./cards/cash";
+import { CutoffCard } from "./cards/cutoff";
+import { PayoutsCard } from "./cards/payouts";
+import { PilesCard } from "./cards/piles";
 import { Eyebrow, ExternalLink, Ledger, Message, PanelBody, Section } from "./parts";
 import { OpenTreasury } from "./open-treasury";
 import { useZone } from "./use-zone";
@@ -254,7 +257,7 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
                 {() =>
                   overview && snap.payouts.status === "ready" ? (
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                      <CashCard overview={overview} soFar={soFar} code={snap.cashCode} />
+                      <CashCard overview={overview} code={snap.cashCode} />
                       <PilesCard overview={overview} code={snap.cashCode} />
                       <CutoffCard overview={overview} read={now} zone={zone} />
                       <PayoutsCard

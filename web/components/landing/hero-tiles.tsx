@@ -1,31 +1,31 @@
-const CASH_DOTS = [4, 4, 3, 1, 1, 1, 3, 3, 2, 1, 1, 1];
+import { CashTile } from "./hero/cash";
+import { CutoffTile } from "./hero/cutoff";
+import { PaidTile } from "./hero/paid";
+import { PayrollTile } from "./hero/payroll";
+import { SettlesTile } from "./hero/settles";
+import { SharesTile } from "./hero/shares";
 
-/** Five tiles scattered around the headline: what the treasury holds and the fund's clock. */
+/** Six tiles around the headline that follow one example treasury, from its cash to a paid payout. */
 export function HeroTiles() {
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden="true">
       <Tile n={1} ground="bg-tile-ink text-white" label="Cash">
-        <svg viewBox="0 0 72 24" className="w-full" fill="var(--cash)">
-          {CASH_DOTS.flatMap((height, c) =>
-            Array.from({ length: 4 }, (_, r) => (
-              <circle key={`${c}-${r}`} cx={3 + c * 6} cy={21 - r * 6} r={2.2} opacity={r < height ? 1 : 0.14} />
-            ))
-          )}
-        </svg>
+        <CashTile />
       </Tile>
-      <Tile n={2} ground="bg-tile-ink text-white" label="Cut-off">
-        <p className="font-mono text-sm font-medium lg:text-xl">3:00 PM</p>
+      <Tile n={2} ground="bg-tile-bone text-tile-ink" label="Payroll">
+        <PayrollTile />
       </Tile>
-      <Tile n={3} ground="bg-tile-bone text-tile-ink" label="Payroll">
-        <p className="font-mono text-sm font-medium tnum lg:text-xl">22,000</p>
-        <p className="mt-1 hidden text-xs opacity-70 lg:block">due Friday</p>
+      <Tile n={3} ground="bg-tile-ink text-white" label="Paid">
+        <PaidTile />
       </Tile>
-      <Tile n={4} ground="bg-tile-ink text-white" label="Settles">
-        <p className="font-mono text-sm font-medium lg:text-lg">1 day</p>
+      <Tile n={4} ground="bg-tile-ink text-white" label="Cut-off">
+        <CutoffTile />
       </Tile>
-      <Tile n={5} ground="bg-shares text-tile-ink" label="Shares">
-        <p className="font-mono text-base font-medium tnum lg:text-3xl">42,000</p>
-        <p className="mt-1 hidden text-xs opacity-70 lg:block">in the fund</p>
+      <Tile n={5} ground="bg-tile-bone text-tile-ink" label="Settles">
+        <SettlesTile />
+      </Tile>
+      <Tile n={6} ground="bg-shares text-tile-ink" label="Shares">
+        <SharesTile />
       </Tile>
     </div>
   );
@@ -33,9 +33,9 @@ export function HeroTiles() {
 
 function Tile({ n, ground, label, children }: { n: number; ground: string; label: string; children: React.ReactNode }) {
   return (
-    <div className={`hero-tile hero-tile-${n} flex flex-col justify-between p-3 lg:p-4 ${ground}`}>
-      <p className="text-xs font-medium opacity-70 lg:text-sm">{label}</p>
-      <div>{children}</div>
+    <div data-tile={label} className={`hero-tile hero-tile-${n} flex flex-col p-3 lg:p-4 ${ground}`}>
+      <p className="text-xs font-medium leading-4 opacity-70 lg:text-sm lg:leading-5">{label}</p>
+      <div className="flex min-h-0 flex-1 flex-col justify-end">{children}</div>
     </div>
   );
 }

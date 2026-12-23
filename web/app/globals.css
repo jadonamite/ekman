@@ -126,19 +126,25 @@ h2 {
   transform: rotate(var(--tilt));
 }
 
-.hero-tile-1 { --tilt: -3deg; top: 4px; left: 16px; width: 76px; height: 76px; }
-.hero-tile-2 { --tilt: 3deg; bottom: 16px; left: 16px; width: 84px; height: 84px; }
-.hero-tile-3 { --tilt: -2deg; bottom: 12px; left: calc(50% - 48px); width: 84px; height: 84px; }
-.hero-tile-4 { --tilt: 4deg; top: 4px; right: 16px; width: 76px; height: 76px; }
-.hero-tile-5 { --tilt: -3deg; bottom: 16px; right: 16px; width: 100px; height: 100px; }
+/* Lit and unlit dots on each tile ground. */
+.hero-tile { --dot-off: rgba(255, 255, 255, 0.14); --ink: #ffffff; }
+.hero-tile.text-tile-ink { --dot-off: rgba(20, 20, 19, 0.14); --ink: var(--tile-ink); }
+
+.hero-tile-1 { --tilt: -3deg; top: 4px; left: 16px; width: 92px; height: 92px; }
+.hero-tile-4 { --tilt: 2deg; top: 12px; left: calc(50% - 46px); width: 92px; height: 92px; }
+.hero-tile-5 { --tilt: 4deg; top: 4px; right: 16px; width: 92px; height: 92px; }
+.hero-tile-2 { --tilt: 3deg; bottom: 16px; left: 16px; width: 92px; height: 92px; }
+.hero-tile-3 { --tilt: -2deg; bottom: 8px; left: calc(50% - 46px); width: 92px; height: 92px; }
+.hero-tile-6 { --tilt: -3deg; bottom: 16px; right: 16px; width: 92px; height: 92px; }
 
 @media (min-width: 1024px) {
-  .hero-tile { bottom: auto; }
-  .hero-tile-1 { top: 6%; left: 5%; width: clamp(104px, 8vw, 120px); height: clamp(104px, 8vw, 120px); }
-  .hero-tile-2 { top: 33%; left: 2.5%; width: clamp(136px, 10.5vw, 160px); height: clamp(136px, 10.5vw, 160px); }
-  .hero-tile-3 { top: 66%; left: 6%; width: clamp(144px, 12vw, 184px); height: clamp(144px, 12vw, 184px); }
-  .hero-tile-4 { top: 8%; right: 5%; width: clamp(112px, 9vw, 136px); height: clamp(112px, 9vw, 136px); }
-  .hero-tile-5 { top: 48%; right: 2.5%; width: clamp(168px, 14.5vw, 224px); height: clamp(168px, 14.5vw, 224px); }
+  .hero-tile { bottom: auto; width: var(--size); height: var(--size); }
+  .hero-tile-1 { --size: clamp(144px, 12.5vw, 184px); top: 3%; left: 6%; }
+  .hero-tile-2 { --size: clamp(152px, 13vw, 192px); top: 36%; left: 1.5%; }
+  .hero-tile-3 { --size: clamp(136px, 11.5vw, 168px); top: 71%; left: 7%; }
+  .hero-tile-4 { --size: clamp(144px, 12vw, 176px); top: 4%; left: auto; right: 5%; }
+  .hero-tile-5 { --size: clamp(144px, 11.5vw, 168px); top: 35%; right: 1.5%; }
+  .hero-tile-6 { --size: clamp(160px, 14vw, 208px); top: 65%; right: 5%; }
 }
 
 /* A halftone word printed behind the closing line. */

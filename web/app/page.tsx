@@ -32,7 +32,7 @@ export default function LandingPage() {
     <>
       <div className="act-light dotgrid dotgrid-light">
         <LandingNav />
-        <section className="relative mx-auto flex min-h-[640px] w-full max-w-7xl items-center justify-center overflow-hidden px-4 py-24 sm:px-8 lg:min-h-[672px] lg:py-24">
+        <section className="relative mx-auto flex min-h-[704px] w-full max-w-7xl items-center justify-center overflow-hidden px-4 py-32 sm:px-8 lg:min-h-[672px] lg:py-24">
           <HeroTiles />
           <div className="relative z-10 mx-auto max-w-[20rem] pb-8 text-center sm:max-w-md lg:max-w-2xl lg:pb-0">
             <h1 className="text-[clamp(2.25rem,5.4vw,4.25rem)] font-bold leading-[0.98] tracking-[-0.04em]">
