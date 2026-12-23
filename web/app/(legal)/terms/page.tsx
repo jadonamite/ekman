@@ -11,7 +11,7 @@ export default function TermsPage() {
   return (
     <>
       <h1>Terms</h1>
-      <LastUpdated date="22 December 2026" />
+      <LastUpdated date="23 December 2026" />
 
       <h2>Who runs Ekman</h2>
       <p>Ekman is operated by Namite Studio. Location: Remote. By using this site you agree to these terms.</p>
@@ -27,6 +27,13 @@ export default function TermsPage() {
       <p>
         The dashboard shows what the Ekman contracts on testnet report. Projections assume that sweeps run and orders
         settle on time, so what happens on the network can differ.
+      </p>
+
+      <h2>If you open a test treasury</h2>
+      <p>
+        You control it with your wallet or with a test key saved in your browser. We do not have that key and cannot
+        recover it. Do not send real assets to a test address or to a treasury opened here. We may limit how many
+        treasuries are opened, and stop looking after old ones.
       </p>
 
       <h2>Changes and faults</h2>
