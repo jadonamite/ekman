@@ -8,6 +8,11 @@ import type { FundConfig } from "@/lib/types";
 
 export const maxDuration = 30;
 
+/** Stroops offered for a place in the next ledger. The minimum is often passed over. */
+const FEE = "100000";
+/** Long enough to approve in a wallet. After this the network can no longer accept it. */
+const VALID_SECS = 90;
+
 type Body = Record<string, unknown>;
 
 const payoutId = (body: Body) => {
@@ -48,7 +53,7 @@ export async function POST(request: Request) {
     const args = (await action.args(fund, body)) as Record<string, unknown> | null;
     const base = await readClient(fund, treasury);
     const client = new contract.Client(base.spec, { ...base.options, publicKey: source });
-    const tx = await contract.Client.invoke(client, action.method, args);
+    const tx = await contract.Client.invoke(client, action.method, args, { fee: FEE, timeoutInSeconds: VALID_SECS });
     if (tx.simulation && rpc.Api.isSimulationError(tx.simulation)) throw refusal(action.method, tx.simulation.error);
     if (!tx.built) throw new Error("The transaction was not built");
     return NextResponse.json({ xdr: tx.built.toXdr(), passphrase: fund.passphrase });

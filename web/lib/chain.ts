@@ -69,7 +69,7 @@ async function withHashes(
 }
 
 const SHARED_MS = 10_000;
-const HOSTED_MS = 4_000;
+const HOSTED_MS = 1_500;
 const shared = new Map<string, { at: number; read: Promise<TreasurySnapshot> }>();
 
 /** Shares one read between visitors for a few seconds, so traffic does not reach the RPC. */

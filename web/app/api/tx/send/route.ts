@@ -3,9 +3,10 @@ import { NextResponse } from "next/server";
 import { rpcServer } from "@/lib/clients";
 import { hostedFund, SERVICE_URL } from "@/lib/hosted";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
-const WAIT_MS = 45_000;
+const WAIT_MS = 105_000;
+const RESEND_MS = 6_000;
 
 /** Sends a transaction the owner has signed and waits for the network's answer. */
 export async function POST(request: Request) {
@@ -24,22 +25,31 @@ export async function POST(request: Request) {
   }
 
   const server = rpcServer(fund);
-  try {
-    const sent = await server.sendTransaction(tx);
-    if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") {
-      console.error("[tx]", JSON.stringify(sent.errorResult ?? sent.status));
-      return refuse("The testnet did not accept the transaction. Wait a few seconds and try again.", 422);
+  const hash = Buffer.from(tx.hash()).toString("hex");
+  const expires = Number(tx.timeBounds?.maxTime ?? 0);
+  const giveUp = Date.now() + WAIT_MS;
+  let nextSend = 0;
+  while (Date.now() < giveUp) {
+    try {
+      // Sent again now and then, because a busy network can drop a transaction it has accepted.
+      if (Date.now() >= nextSend) {
+        const sent = await server.sendTransaction(tx);
+        if (sent.status === "ERROR" && nextSend === 0) {
+          console.error("[tx]", JSON.stringify(sent.errorResult ?? sent.status));
+          return refuse("The testnet did not accept the transaction. Wait a few seconds and try again.", 422);
+        }
+        nextSend = Date.now() + RESEND_MS;
+      }
+      const result = await server.getTransaction(hash);
+      if (result.status === "SUCCESS") return NextResponse.json({ hash });
+      if (result.status === "FAILED") return refuse("The transaction failed on the network. Refresh and try again.", 422);
+      if (expires && Number(result.latestLedgerCloseTime) > expires) {
+        return refuse("The network was busy and did not take the transaction. Nothing changed, so you can try again.", 422);
+      }
+    } catch (err) {
+      console.error("[tx]", err);
     }
-    const giveUp = Date.now() + WAIT_MS;
-    while (Date.now() < giveUp) {
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
-      const result = await server.getTransaction(sent.hash).catch(() => null);
-      if (result?.status === "SUCCESS") return NextResponse.json({ hash: sent.hash });
-      if (result?.status === "FAILED") return refuse("The transaction failed on the network. Refresh and try again.", 422);
-    }
-    return refuse("The network has not confirmed this yet. Refresh in a moment to see if it went through.", 504);
-  } catch (err) {
-    console.error("[tx]", err);
-    return refuse("The testnet did not answer. Refresh to see if it went through before trying again.", 502);
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
+  return refuse("The network has not confirmed this yet. Refresh in a moment to see if it went through.", 504);
 }
