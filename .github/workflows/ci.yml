@@ -32,6 +32,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm test:scripts
       - run: pnpm --filter @ekman/web typecheck
       - run: pnpm --filter @ekman/web test
       - run: pnpm build:web

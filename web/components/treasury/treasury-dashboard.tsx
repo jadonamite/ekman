@@ -21,16 +21,28 @@ import {
 } from "@/lib/format";
 import { flowAhead, flowSoFar } from "@/lib/flow";
 import type { HistoryEntry, Order, Overview, Panel, Payout, TreasurySnapshot } from "@/lib/types";
+import { act, useOwner } from "@/lib/owner";
 import { AddPayoutForm } from "./add-payout";
 import { CashCard, CutoffCard, PayoutsCard, PilesCard } from "./dot-cards";
 import { Eyebrow, ExternalLink, Ledger, Message, PanelBody, Section } from "./parts";
+import { OpenTreasury } from "./open-treasury";
 import { useZone } from "./use-zone";
+import { WithdrawForm } from "./withdraw";
 
 const LINKS = [
   { href: "/", label: "Overview" },
   { href: "/treasury", label: "Treasury" },
 ];
 const POLL_MS = 15_000;
+const OWNED_POLL_MS = 6_000;
+/** What the page says once an owner's transaction is on the network. */
+const DONE: Record<string, string> = {
+  "add-payout": "Payout added. Ekman pays it when it falls due.",
+  cancel: "Payout cancelled.",
+  pay: "Payout sent.",
+  sweep: "Sweep done.",
+  withdraw: "Cash withdrawn.",
+};
 const HISTORY_SHOWN = 8;
 const PANELS = ["overview", "payouts", "openOrders", "history"] as const;
 const VIEWS = [
@@ -51,6 +63,11 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
   const [pending, setPending] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [adding, setAdding] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const saved = useOwner();
+  /** Set when this browser holds the key, or knows the wallet, of the treasury on the page. */
+  const owner = snap.owner && saved?.treasury === snap.treasury && saved?.address === snap.owner ? saved : null;
+  const canAct = snap.actionsEnabled || owner !== null;
   const [picked, setPicked] = useState<string | null>(null);
   const [allHistory, setAllHistory] = useState(false);
 
@@ -63,7 +80,7 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const query = scenario ? `?scenario=${encodeURIComponent(scenario)}` : "";
+      const query = initial.owner ? `?id=${initial.treasury}` : scenario ? `?scenario=${encodeURIComponent(scenario)}` : "";
       const res = await fetch(`/api/treasury${query}`, { cache: "no-store" });
       if (!res.ok) throw new Error();
       const next = (await res.json()) as TreasurySnapshot;
@@ -76,20 +93,32 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
     } finally {
       setRefreshing(false);
     }
-  }, [scenario]);
+  }, [scenario, initial.owner, initial.treasury]);
 
   useEffect(() => {
     if (!live) return;
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
-    }, POLL_MS);
+    }, initial.owner ? OWNED_POLL_MS : POLL_MS);
     return () => clearInterval(timer);
-  }, [live, refresh]);
+  }, [live, refresh, initial.owner]);
 
   /** Sends an action and returns its error, if any. */
   async function send(name: string, path: string, body: object): Promise<string | null> {
     setPending(name);
     setNotice(null);
+    if (owner) {
+      try {
+        const hash = await act(owner, path, body);
+        setNotice({ text: DONE[path] ?? "Done.", hash });
+        await refresh();
+        return null;
+      } catch (err) {
+        return (err as Error).message;
+      } finally {
+        setPending(null);
+      }
+    }
     try {
       const res = await fetch(`/api/actions/${path}`, {
         method: "POST",
@@ -178,13 +207,36 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
                 overview={overview}
                 stale={stale}
                 action={
-                  snap.actionsEnabled && overview && !overview.paused ? (
-                    <PillButton onClick={() => run("sweep", "sweep")} disabled={pending !== null}>
-                      {pending === "sweep" ? "Sweeping" : "Sweep now"}
-                    </PillButton>
+                  canAct && overview && !overview.paused ? (
+                    <div className="flex flex-wrap gap-3">
+                      <PillButton onClick={() => run("sweep", "sweep")} disabled={pending !== null}>
+                        {pending === "sweep" ? "Sweeping" : "Sweep now"}
+                      </PillButton>
+                      {owner && !withdrawing && (
+                        <PillButton variant="ghost" chip={false} onClick={() => setWithdrawing(true)} disabled={pending !== null}>
+                          Withdraw
+                        </PillButton>
+                      )}
+                    </div>
                   ) : null
                 }
               />
+
+              {!snap.owner && !snap.actionsEnabled && !sample && <OpenTreasury />}
+
+              {withdrawing && (
+                <WithdrawForm
+                  cashCode={snap.cashCode}
+                  payTo={snap.payees?.[0]?.address ?? ""}
+                  busy={pending === "withdraw"}
+                  onCancel={() => setWithdrawing(false)}
+                  onSubmit={async (values) => {
+                    const error = await send("withdraw", "withdraw", values);
+                    if (!error) setWithdrawing(false);
+                    return error;
+                  }}
+                />
+              )}
 
               {notice && (
                 <div
@@ -249,7 +301,7 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
             <Section
               title="Upcoming payouts"
               aside={
-                snap.actionsEnabled && !adding ? (
+                canAct && !adding ? (
                   <PillButton variant="ghost" chip={false} onClick={() => setAdding(true)} disabled={pending !== null}>
                     Add payout
                   </PillButton>
@@ -259,6 +311,8 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
               {adding && (
                 <AddPayoutForm
                   cashCode={snap.cashCode}
+                  payees={snap.payees}
+                  minutes={owner ? 12 : 20}
                   busy={pending === "add"}
                   onCancel={() => setAdding(false)}
                   onSubmit={async (values) => {
@@ -272,7 +326,9 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
                 {(payouts) =>
                   payouts.length === 0 ? (
                     <Message title="No payouts scheduled">
-                      Payouts the owner adds appear here with their payee, amount and due time.
+                      {owner
+                        ? "Add your first one. Ekman keeps that cash ready and pays it on time."
+                        : "Payouts the owner adds appear here with their payee, amount and due time."}
                     </Message>
                   ) : (
                     <Payouts
@@ -282,7 +338,7 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
                       sample={sample}
                       shortId={overview?.plan.shortPayout ?? null}
                       pay={
-                        snap.actionsEnabled && !overview?.paused
+                        canAct && !overview?.paused
                           ? (p) => (
                               <PillButton
                                 chip={false}
@@ -290,6 +346,20 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
                                 onClick={() => run(`pay-${p.id}`, "pay", { id: p.id })}
                               >
                                 {pending === `pay-${p.id}` ? "Paying" : "Pay"}
+                              </PillButton>
+                            )
+                          : null
+                      }
+                      cancel={
+                        owner
+                          ? (p) => (
+                              <PillButton
+                                variant="ghost"
+                                chip={false}
+                                disabled={pending !== null}
+                                onClick={() => run(`cancel-${p.id}`, "cancel", { id: p.id })}
+                              >
+                                {pending === `cancel-${p.id}` ? "Cancelling" : "Cancel"}
                               </PillButton>
                             )
                           : null
@@ -372,7 +442,10 @@ function Head({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Eyebrow>Stellar testnet · Stand-in fund · Test dollar</Eyebrow>
+        <Eyebrow>
+          {snap.source === "testnet" ? (snap.owner ? "Opened on Stellar testnet" : "Recorded run on Stellar testnet") : "Stellar testnet"} ·
+          Stand-in fund · Test dollar
+        </Eyebrow>
         {sample && (
           <span className="rounded-full bg-ink px-3 py-1 text-xs font-medium text-plane">Sample data</span>
         )}
@@ -442,6 +515,7 @@ function Payouts({
   sample,
   shortId,
   pay,
+  cancel,
 }: {
   payouts: Payout[];
   now: number;
@@ -449,6 +523,7 @@ function Payouts({
   sample: boolean;
   shortId: string | null;
   pay: ((p: Payout) => ReactNode) | null;
+  cancel: ((p: Payout) => ReactNode) | null;
 }) {
   return (
     <Ledger
@@ -472,6 +547,8 @@ function Payouts({
               </span>
             ) : due ? (
               "Due"
+            ) : cancel ? (
+              cancel(p)
             ) : (
               "Scheduled"
             ),

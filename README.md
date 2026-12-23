@@ -50,7 +50,7 @@ The addresses of the cash, share and desk contracts cannot change after deployme
 
 ## How to run it
 
-You need Node 22.13+, pnpm, Rust 1.91+ with the `wasm32v1-none` target, and the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli). If one is missing, the demo tells you the command that installs it. There are no environment variables to set and no wallet to connect.
+You need Node 22.13+, pnpm, Rust 1.91+ with the `wasm32v1-none` target, and the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli). If one is missing, the demo tells you the command that installs it. The demo needs no environment variables and no wallet.
 
 ```bash
 git clone https://github.com/jadonamite/ekman && cd ekman
@@ -62,12 +62,39 @@ pnpm demo
 
 In the demo you can add a payout, sweep and pay from the dashboard.
 
+To run the hosted version on your machine instead, start the service and the web app in two terminals:
+
+```bash
+EKMAN_SEED=$(openssl rand -hex 32) pnpm service
+NEXT_PUBLIC_EKMAN_SERVICE_URL=http://localhost:4311 pnpm dev
+```
+
+The service creates its own fund on testnet the first time, which takes two to three minutes. Then choose "Open a treasury" at http://localhost:4310/treasury. If a local demo deployment exists, the dashboard shows that one, so move `deployments/local.json` away first.
+
 | Command | What it does |
 | --- | --- |
 | `pnpm verify` | Checks every contract and transaction in `deployments/testnet.json` on chain. Needs no keys |
 | `pnpm test` | Runs the contract tests |
+| `pnpm test:scripts` | Runs the service tests |
 | `pnpm dev` | Starts only the dashboard, reading the recorded testnet deployment unless you have a local one |
 | `pnpm keeper` | Runs only the keeper |
+| `pnpm service` | Runs the hosted service |
+
+## The hosted version
+
+On the hosted site each visitor opens their own treasury, with 250,000 test dollars in it. The visitor is its owner: they add and cancel payouts, sweep and withdraw. They sign with the Varial wallet, or with a test key that is created in the browser and never leaves it.
+
+`scripts/service.mjs` does the rest. It deploys the treasury with the visitor as owner, has the stand-in fund approve it, prices the fund, and calls `sweep` and `pay` when they are due. Those two calls are open to anyone, so the service never needs an owner's key.
+
+The service has no database. Its testnet keys are derived from one seed, and the list of treasuries is stored as data entries on a Stellar account, so it can restart anywhere and carry on.
+
+| Setting | Used by | Purpose |
+| --- | --- | --- |
+| `EKMAN_SEED` | service | Random text of 32 characters or more. Render generates it from [`render.yaml`](render.yaml) |
+| `PORT` | service | Port to listen on, 4311 by default |
+| `STELLAR_RPC_URL`, `STELLAR_HORIZON_URL` | service, scripts | Other testnet servers to use |
+| `NEXT_PUBLIC_EKMAN_SERVICE_URL` | web | Address of the service. Without it the site only shows the recorded run |
+| `NEXT_PUBLIC_SITE_URL` | web | Address of the site, for link previews and the sitemap |
 
 ## Proof on testnet
 
@@ -108,7 +135,7 @@ The contract tests include simulations of random payout schedules against the re
 contracts/treasury     the treasury: payout schedule, buffer rule, orders
 contracts/desk         the stand-in fund desk
 contracts/interfaces   types and client shared by both
-scripts                deploy, demo, keeper and verify
+scripts                deploy, demo, keeper, hosted service and verify
 web                    landing page and dashboard (Next.js)
 deployments            recorded testnet deployment
 ```

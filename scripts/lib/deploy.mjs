@@ -21,9 +21,9 @@ import {
   uploadWasm,
 } from "./tx.mjs";
 
-const CASH_CODE = "USDC";
-const SHARE_CODE = "EKFUND";
-const TREASURY_CASH = 250_000n * UNIT;
+export const CASH_CODE = "USDC";
+export const SHARE_CODE = "EKFUND";
+export const TREASURY_CASH = 250_000n * UNIT;
 /** Covers the growth in NAV when shares are redeemed. */
 const DESK_CASH = 25_000n * UNIT;
 const POLICY = {
@@ -61,7 +61,15 @@ const symbolKeys = (fields) =>
     Object.entries(fields).map(([name, type]) => [name, ["symbol", type]]),
   );
 
-function calendarArg(calendar) {
+export const treasuryArgs = ({ owner, cash, share, desk }) => [
+  arg.address(owner),
+  arg.address(cash),
+  arg.address(share),
+  arg.address(desk),
+  policyArg(POLICY),
+];
+
+export function calendarArg(calendar) {
   return nativeToScVal(calendar, {
     type: symbolKeys({
       epoch: "u64",
@@ -160,13 +168,17 @@ export async function deployAll(server, name) {
   );
   const treasury = await step(
     "Deploy the treasury",
-    deployContract(server, keys.owner, treasuryCode.wasmHash, [
-      arg.address(id("owner")),
-      arg.address(cash.contractId),
-      arg.address(share.contractId),
-      arg.address(desk.contractId),
-      policyArg(POLICY),
-    ]),
+    deployContract(
+      server,
+      keys.owner,
+      treasuryCode.wasmHash,
+      treasuryArgs({
+        owner: id("owner"),
+        cash: cash.contractId,
+        share: share.contractId,
+        desk: desk.contractId,
+      }),
+    ),
   );
   await step(
     "The fund approves the treasury",

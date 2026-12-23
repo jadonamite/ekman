@@ -23,8 +23,9 @@ function explain(err, names) {
 
 /** Runs the fund's daily pricing and the treasury's sweeps and payments. */
 export class Keeper {
-  constructor(server, deployment, keys, log = console.log) {
+  constructor(server, deployment, keys, log = console.log, navGrowthPpm = NAV_GROWTH_PPM) {
     this.server = server;
+    this.navGrowthPpm = navGrowthPpm;
     this.deployment = deployment;
     this.keys = keys;
     this.log = log;
@@ -86,7 +87,7 @@ export class Keeper {
     if (now >= deadline - STRIKE_MARGIN_SECS) return ok;
     if ((await this.desk("nav_for", [arg.u64(today)])) != null) return ok;
     const nav = await this.desk("nav");
-    const next = nav + (nav * NAV_GROWTH_PPM) / 1_000_000n;
+    const next = nav + (nav * this.navGrowthPpm) / 1_000_000n;
     ok &= (await this.attempt(
       `Strike NAV ${Number(next) / 1e7} for fund day ${today}`,
       now,
@@ -148,31 +149,45 @@ export class Keeper {
     return null;
   }
 
-  /** Does everything that is due now. Returns false when something failed. */
-  async tick() {
-    if (!this.calendar) {
-      const raw = await this.desk("calendar");
-      this.calendar = Object.fromEntries(
-        Object.entries(raw).map(([key, value]) => [key, Number(value)]),
-      );
-    }
-    let now = await chainTime(this.server);
-    let [orders, payouts] = await Promise.all([
+  async loadCalendar() {
+    if (this.calendar) return;
+    const raw = await this.desk("calendar");
+    this.calendar = Object.fromEntries(
+      Object.entries(raw).map(([key, value]) => [key, Number(value)]),
+    );
+  }
+
+  /** The treasury's scheduled payouts and unsettled orders. */
+  async load() {
+    const [orders, payouts] = await Promise.all([
       this.treasury("open_orders"),
       this.treasury("payouts"),
     ]);
-    orders = orders.filter((o) => o.status === PENDING);
-    let ok = await this.strikeNav(now, orders);
+    return { orders: orders.filter((o) => o.status === PENDING), payouts };
+  }
 
+  /** Does everything that is due now. Returns false when something failed. */
+  async tick() {
+    await this.loadCalendar();
+    const now = await chainTime(this.server);
+    const state = await this.load();
+    const priced = await this.strikeNav(now, state.orders);
+    const tended = await this.tend(state);
+    return Boolean(priced) && tended;
+  }
+
+  /** Sweeps and pays for the treasury. Returns false when something failed. */
+  async tend({ orders, payouts }) {
+    let ok = true;
     const plan = await this.treasury("plan");
     if (plan.reason === PAUSED) {
       if (!this.wasPaused) this.log("The treasury is paused; no sweeps or payments");
       this.wasPaused = true;
-      return Boolean(ok);
+      return true;
     }
     this.wasPaused = false;
 
-    now = await chainTime(this.server);
+    const now = await chainTime(this.server);
     const due = payouts.filter((p) => Number(p.due) <= now);
     const newestId = payouts.reduce((max, p) => (p.id > max ? p.id : max), 0n);
     const newPayout = this.lastPayoutId !== null && newestId > this.lastPayoutId;

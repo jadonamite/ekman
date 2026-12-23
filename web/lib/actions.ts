@@ -2,41 +2,8 @@ import { contract, rpc } from "@stellar/stellar-sdk";
 import { NextResponse } from "next/server";
 import { readClient } from "./clients.ts";
 import { demoKeypair, signableDeployment } from "./deployment.ts";
+import { explain, refusal } from "./refusals.ts";
 import type { DeploymentConfig } from "./types.ts";
-
-const PAUSED = "The treasury is paused. The owner has to resume it first.";
-
-/** The treasury's own error codes, by the method that raises them. */
-const ERRORS: Record<string, Record<number, string>> = {
-  sweep: { 1: PAUSED },
-  pay: {
-    1: PAUSED,
-    8: "That payout is no longer scheduled. Refresh to see the current list.",
-    9: "That payout is not due yet.",
-    10: "There is not enough cash on hand for this payout.",
-  },
-  add_payout: {
-    2: "Enter an amount above zero.",
-    4: "The due time has already passed. Pick a later one.",
-    5: "The treasury cannot pay itself. Enter another address.",
-    6: "The treasury already holds 50 payouts. Pay or cancel one first.",
-  },
-};
-
-class ActionError extends Error {}
-
-/** Turns a refused simulation into a message for the person who clicked. */
-function refusal(method: string, error: string): Error {
-  const code = Number(/Error\(Contract, #(\d+)\)/.exec(error)?.[1]);
-  const known = ERRORS[method]?.[code];
-  return known ? new ActionError(known) : new Error(`${method}: ${error}`);
-}
-
-function explain(err: unknown): string {
-  if (err instanceof ActionError) return err.message;
-  console.error("[action]", err);
-  return "The testnet did not accept the transaction. Wait a few seconds and try again.";
-}
 
 const refuse = (error: string, status: number) => NextResponse.json({ error }, { status });
 
@@ -101,10 +68,6 @@ export async function runAction(
   } catch (err) {
     return refuse(explain(err), 422);
   }
-}
-
-export function fail(message: string): never {
-  throw new ActionError(message);
 }
 
 /** Runs a sweep that accompanies another action, and reports why if it could not run. */

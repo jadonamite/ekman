@@ -1,0 +1,25 @@
+# The service that opens treasuries for visitors and keeps them swept and paid.
+# Its testnet keys are derived from EKMAN_SEED, which Render generates once.
+services:
+  - type: web
+    name: ekman-service
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter ekman
+    startCommand: node scripts/service.mjs
+    healthCheckPath: /healthz
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - scripts/**
+        - deployments/testnet.json
+        - package.json
+        - pnpm-lock.yaml
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: EKMAN_SEED
+        generateValue: true

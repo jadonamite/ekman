@@ -11,6 +11,7 @@ import {
 } from "./decode.ts";
 import { readDeployment, signableDeployment } from "./deployment.ts";
 import { fixtureSnapshot } from "./fixture.ts";
+import { hostedFund, hostedOwner } from "./hosted.ts";
 import type { DeploymentConfig, HistoryEntry, Panel, TreasurySnapshot } from "./types.ts";
 
 const LEDGERS_PER_PAGE = 10_000;
@@ -68,39 +69,56 @@ async function withHashes(
 }
 
 const SHARED_MS = 10_000;
-let shared: { at: number; read: Promise<TreasurySnapshot> } | null = null;
+const HOSTED_MS = 4_000;
+const shared = new Map<string, { at: number; read: Promise<TreasurySnapshot> }>();
 
-/**
- * Everything the dashboard shows. Sample data appears only when EKMAN_FIXTURE=1. A view-only
- * site shares one read between visitors for a few seconds, so traffic does not reach the RPC.
- */
-export function getTreasurySnapshot(scenario?: string | null): Promise<TreasurySnapshot> {
-  if (process.env.EKMAN_FIXTURE === "1") return Promise.resolve(fixtureSnapshot(scenario));
-  if (signableDeployment() !== null) return readSnapshot();
-  if (!shared || Date.now() - shared.at > SHARED_MS) shared = { at: Date.now(), read: readSnapshot() };
-  return shared.read;
+/** Shares one read between visitors for a few seconds, so traffic does not reach the RPC. */
+function sharedRead(key: string, ms: number, read: () => Promise<TreasurySnapshot>): Promise<TreasurySnapshot> {
+  const found = shared.get(key);
+  if (found && Date.now() - found.at <= ms) return found.read;
+  if (shared.size > 200) shared.clear();
+  const entry = { at: Date.now(), read: read() };
+  shared.set(key, entry);
+  entry.read.catch(() => shared.delete(key));
+  return entry.read;
 }
 
-async function readSnapshot(): Promise<TreasurySnapshot> {
-  const fetchedAt = Math.floor(Date.now() / 1000);
-  const found = readDeployment();
-  if (!("config" in found)) {
-    const failed = { status: "error" as const, error: "error" in found ? found.error : "Nothing is deployed." };
-    return {
-      source: found.source,
-      fetchedAt,
-      actionsEnabled: false,
-      treasury: null,
-      cashCode: "USDC",
-      shareCode: "shares",
-      overview: failed,
-      payouts: failed,
-      openOrders: failed,
-      history: failed,
-    };
-  }
+/** Everything the dashboard shows. Sample data appears only when EKMAN_FIXTURE=1. */
+export function getTreasurySnapshot(scenario?: string | null): Promise<TreasurySnapshot> {
+  if (process.env.EKMAN_FIXTURE === "1") return Promise.resolve(fixtureSnapshot(scenario));
+  if (signableDeployment() !== null) return readDeployed();
+  return sharedRead("", SHARED_MS, readDeployed);
+}
 
-  const cfg = found.config;
+/** The same for a treasury that a visitor opened, or null when the hosted fund does not know it. */
+export async function getHostedSnapshot(id: string): Promise<TreasurySnapshot | null> {
+  const fund = await hostedFund();
+  const owner = await hostedOwner(fund, id);
+  if (!owner) return null;
+  const cfg: DeploymentConfig = { ...fund, treasury: id, owner, deployedAt: "", transactions: [] };
+  return sharedRead(id, HOSTED_MS, async () => ({ ...(await readSnapshot("testnet", cfg)), owner, payees: fund.payees }));
+}
+
+async function readDeployed(): Promise<TreasurySnapshot> {
+  const found = readDeployment();
+  if ("config" in found) return readSnapshot(found.source, found.config);
+  const failed = { status: "error" as const, error: "error" in found ? found.error : "Nothing is deployed." };
+  return {
+    source: found.source,
+    fetchedAt: Math.floor(Date.now() / 1000),
+    actionsEnabled: false,
+    treasury: null,
+    cashCode: "USDC",
+    shareCode: "shares",
+    overview: failed,
+    payouts: failed,
+    openOrders: failed,
+    history: failed,
+  };
+}
+
+async function readSnapshot(source: "local" | "testnet", cfg: DeploymentConfig): Promise<TreasurySnapshot> {
+  const fetchedAt = Math.floor(Date.now() / 1000);
   const treasury = () => readClient(cfg, cfg.treasury);
   const desk = () => readClient(cfg, cfg.desk);
   const list = async (name: string) => view<Raw[]>(await treasury(), name);
@@ -129,9 +147,9 @@ async function readSnapshot(): Promise<TreasurySnapshot> {
   ]);
 
   return {
-    source: found.source,
+    source,
     fetchedAt,
-    actionsEnabled: signableDeployment() !== null,
+    actionsEnabled: source === "local" && signableDeployment() !== null,
     treasury: cfg.treasury,
     cashCode: cfg.cashCode,
     shareCode: cfg.shareCode,

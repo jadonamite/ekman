@@ -1,14 +1,14 @@
 import { contract, rpc } from "@stellar/stellar-sdk";
-import type { DeploymentConfig } from "./types.ts";
+import type { FundConfig } from "./types.ts";
 
 const cache = new Map<string, Promise<contract.Client>>();
 
-export function rpcServer(cfg: DeploymentConfig): rpc.Server {
+export function rpcServer(cfg: FundConfig): rpc.Server {
   return new rpc.Server(cfg.rpcUrl, { allowHttp: cfg.rpcUrl.startsWith("http://"), timeout: 12_000 });
 }
 
 /** A read client for one contract. Its interface is fetched once per server process. */
-export function readClient(cfg: DeploymentConfig, contractId: string): Promise<contract.Client> {
+export function readClient(cfg: FundConfig, contractId: string): Promise<contract.Client> {
   const key = `${cfg.rpcUrl}|${contractId}`;
   let client = cache.get(key);
   if (!client) {

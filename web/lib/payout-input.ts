@@ -1,0 +1,41 @@
+import { contract, StrKey } from "@stellar/stellar-sdk";
+import { readClient } from "./clients.ts";
+import { parseUnits } from "./format.ts";
+import { fail } from "./refusals.ts";
+import type { FundConfig } from "./types.ts";
+
+export function readAmount(input: unknown): bigint {
+  try {
+    return parseUnits(String(input ?? ""));
+  } catch (err) {
+    return fail((err as Error).message);
+  }
+}
+
+/** Checks an address and that it can receive the test dollar. */
+export async function readRecipient(cfg: FundConfig, input: unknown): Promise<string> {
+  const address = typeof input === "string" ? input.trim() : "";
+  if (!StrKey.isValidEd25519PublicKey(address) && !StrKey.isValidContract(address)) {
+    fail("Enter a Stellar address that starts with G or C.");
+  }
+  let ready = false;
+  try {
+    const cash = await readClient(cfg, cfg.cash);
+    ready = (await contract.Client.invoke(cash, "authorized", { id: address })).result === true;
+  } catch {
+    ready = false;
+  }
+  if (!ready) fail(`That address cannot receive ${cfg.cashCode} yet. It needs a trustline for the test dollar.`);
+  return address;
+}
+
+/** Checks a new payout and returns the contract's arguments for it. */
+export async function readPayout(cfg: FundConfig, body: Record<string, unknown>) {
+  const minutes = Number(body.minutes);
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 525_600) {
+    fail("Enter how many minutes from now the payout is due.");
+  }
+  const amount = readAmount(body.amount);
+  const payee = await readRecipient(cfg, body.payee);
+  return { payee, amount, due: BigInt(Math.floor(Date.now() / 1000) + minutes * 60) };
+}

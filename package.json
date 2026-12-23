@@ -9,11 +9,13 @@
     "demo": "node scripts/demo.mjs",
     "deploy:testnet": "node scripts/deploy.mjs",
     "keeper": "node scripts/keeper.mjs",
+    "service": "node scripts/service.mjs",
     "verify": "node scripts/verify.mjs",
     "keepalive": "node scripts/keepalive.mjs",
     "dev": "pnpm --filter @ekman/web dev",
     "build:web": "pnpm --filter @ekman/web build",
-    "test": "cargo test --workspace"
+    "test": "cargo test --workspace",
+    "test:scripts": "node --test scripts/lib/*.test.mjs"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0"

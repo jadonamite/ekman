@@ -93,19 +93,25 @@ export interface HistoryEntry {
   txHash: string | null;
 }
 
-export interface DeploymentConfig {
+/** A fund desk and its assets on one network. */
+export interface FundConfig {
   network: string;
   rpcUrl: string;
   passphrase: string;
-  treasury: string;
   desk: string;
   cash: string;
   share: string;
   cashCode: string;
   shareCode: string;
   shareIssuer: string;
-  owner: string;
   deskAdmin: string;
+  /** Accounts that can receive the test dollar, offered as payees. */
+  payees?: { name: string; address: string }[];
+}
+
+export interface DeploymentConfig extends FundConfig {
+  treasury: string;
+  owner: string;
   deployedAt: string;
   /** `at` is the ledger time, in seconds. */
   transactions: { label: string; hash: string; at?: number }[];
@@ -128,6 +134,9 @@ export interface TreasurySnapshot {
   fetchedAt: number;
   actionsEnabled: boolean;
   treasury: string | null;
+  /** Set for a treasury that a visitor opened. */
+  owner?: string;
+  payees?: { name: string; address: string }[];
   cashCode: string;
   shareCode: string;
   overview: Panel<Overview>;
