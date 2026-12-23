@@ -1,0 +1,118 @@
+# Ekman
+
+Ekman is a treasury contract on Stellar for businesses that hold USDC to pay other people. It keeps the cash that upcoming payouts need and moves the rest into a tokenized money-market fund. Orders are timed around the fund's daily cut-off and settlement delay, so the cash is back before a payout is due.
+
+It is for payroll companies, marketplaces and payment businesses whose balance sits idle between pay dates.
+
+![The treasury dashboard](docs/dashboard.png)
+
+## Why it exists
+
+Tokenized money-market funds are restricted assets. The issuer approves each holder, can freeze or take back shares, takes orders until a daily cut-off, and settles them a day or more later. RedStone checked holders on chain on 16 October 2026 and found [none of the gated funds from Spiko, Franklin Templeton, Realiz or WisdomTree sitting in a smart contract](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/).
+
+Vault contracts usually assume that a deposit can be withdrawn at any time. A restricted fund does not work that way, so Ekman plans around the fund's rules.
+
+## What is real and what is a stand-in
+
+Everything runs on Stellar testnet. Real funds only accept approved investors, so this repo includes a **stand-in fund**: a share token with approval, freeze and clawback switched on, and a fund desk contract that sets a daily price, enforces a cut-off and settles orders after a delay. The dollar is a **test dollar** issued by the deploy script. Neither has any value. The contracts have not been audited.
+
+The treasury talks to the desk through [one interface](contracts/interfaces/src/lib.rs). Connecting a real fund means writing an adapter for that fund behind the same interface, and getting the treasury's address approved by the issuer.
+
+## How a sweep is decided
+
+`sweep()` can be called by anyone. It settles orders that are due, then does one of three things.
+
+**Move cash into the fund.** Cash sent now becomes shares at the next settlement, and those shares need another settlement to become cash again. Ekman asks the desk when that round trip would end, adds up every payout due before then, adds the safety margin, and only sends what is left.
+
+**Bring cash back.** Ekman works out when a redemption would arrive if it missed the next cut-off. If a payout is due before that, it redeems now. It does not redeem earlier than it has to.
+
+**Hold.** The reason is returned with the plan: payouts are covered, the excess is too small, shares are still settling, or the fund has not approved the treasury.
+
+Three details matter in practice:
+
+- Balances are read from the tokens each time, so a clawback changes the plan immediately. Frozen shares count as zero.
+- `plan()` names the first payout that cannot be met on its due date, and by how much.
+- `lead_secs` asks for cash earlier than strictly needed. With one fund day of lead time, `sweep()` can be missed for a whole day and payouts are still made on time.
+
+### What it does not do
+
+Someone has to call `sweep()` once between each settlement and the next cut-off. If nobody does for longer than the lead time, a payout can be late. A payout added too late for the fund to respond, a freeze, or a price fall larger than the margin can also leave a payout short. In each case the shortage shows in `plan()` and on the dashboard.
+
+## Who can do what
+
+| Caller | Can do |
+| --- | --- |
+| Anyone | `sweep`, and `pay` for a payout that is due. Money can only go to the fund desk or to the payee stored for that payout |
+| Owner | Add and cancel payouts, change the policy, pause, withdraw, redeem everything |
+| Fund admin | Approve, freeze and claw back holders, set the daily price |
+
+The addresses of the cash, share and desk contracts cannot change after deployment.
+
+## How to run it
+
+You need Node 22.13+, pnpm, Rust 1.91+ with the `wasm32v1-none` target, and the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli). If one is missing, the demo tells you the command that installs it. There are no environment variables to set and no wallet to connect.
+
+```bash
+git clone https://github.com/jadonamite/ekman && cd ekman
+pnpm install
+pnpm demo
+```
+
+`pnpm demo` compiles the contracts, creates test accounts, deploys a new treasury and fund to testnet, schedules six payouts, and starts the keeper and the dashboard at http://localhost:4310. A fund day lasts five minutes in the demo, so the first shares arrive within about five minutes and the first redemption goes out within about fifteen. Stop it with Ctrl+C, and continue the same deployment with `pnpm demo --resume`.
+
+In the demo you can add a payout, sweep and pay from the dashboard.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm verify` | Checks every contract and transaction in `deployments/testnet.json` on chain. Needs no keys |
+| `pnpm test` | Runs the contract tests |
+| `pnpm dev` | Starts only the dashboard, reading the recorded testnet deployment unless you have a local one |
+| `pnpm keeper` | Runs only the keeper |
+
+## Proof on testnet
+
+<!-- proof:start -->
+Recorded on 23 December 2026 with a five-minute fund day. The treasury started with 250,000 test dollars and moved 146,350 of them into the stand-in fund on its first sweep.
+
+| Contract | Address |
+| --- | --- |
+| Treasury | [`CBHKNV3HZF5B3O6YOHKPZS4IHUSB3X5BQH2EN63H2U7WYZIFVIDRCE7I`](https://stellar.expert/explorer/testnet/contract/CBHKNV3HZF5B3O6YOHKPZS4IHUSB3X5BQH2EN63H2U7WYZIFVIDRCE7I) |
+| Fund desk | [`CDRGIWQHCUGE3N6EQFQGHC3LWV2B636SQIEQD4Z44CJOW3CX2I624I7M`](https://stellar.expert/explorer/testnet/contract/CDRGIWQHCUGE3N6EQFQGHC3LWV2B636SQIEQD4Z44CJOW3CX2I624I7M) |
+| Test dollar | [`CBRK5NSROMHK6SSPP2FBPJ74HATKHUNQJC73CALM5AVMNCCWHNSIWONQ`](https://stellar.expert/explorer/testnet/contract/CBRK5NSROMHK6SSPP2FBPJ74HATKHUNQJC73CALM5AVMNCCWHNSIWONQ) |
+| Fund share | [`CADDC6B7YN3BEO75CMMK7RZRJZ3SL6PMALJGGDECUNCRJSSE4GWVP256`](https://stellar.expert/explorer/testnet/contract/CADDC6B7YN3BEO75CMMK7RZRJZ3SL6PMALJGGDECUNCRJSSE4GWVP256) |
+
+| Payout | Amount | Due (UTC) | Paid after | Transaction |
+| --- | --- | --- | --- | --- |
+| 1 | 12,400 | 06:13:00 | 8 s | [254cf25b](https://stellar.expert/explorer/testnet/tx/254cf25b25923f44b91740806ee8e8b2cd97ccc75630f589dc9f2a86d0d44956) |
+| 2 | 86,250 | 06:17:30 | 13 s | [b07f5cd3](https://stellar.expert/explorer/testnet/tx/b07f5cd3eabb49751659b4787aabfe858129018abd5cac52113e73b491d1eab8) |
+| 3 | 9,800 | 06:27:30 | 8 s | [7b74a009](https://stellar.expert/explorer/testnet/tx/7b74a0092bd0c7dd728abb5db8efe3fa8d683cf6a385506a678da8e27adfe4e8) |
+| 4 | 41,500 | 06:37:30 | 13 s | [4fc7d1aa](https://stellar.expert/explorer/testnet/tx/4fc7d1aa79aa14d42e3bccb3684c977460685a07492c23f3ef3cb9db7f945fa3) |
+| 5 | 27,300 | 06:52:30 | 8 min 33 s | [f0e5c946](https://stellar.expert/explorer/testnet/tx/f0e5c946cdd4ea6d03cc3bb3360ee64d5aa12d28f66bcc501ebb495b932410c7) |
+| 6 | 38,000 | 07:07:30 | 13 s | [571bfbd4](https://stellar.expert/explorer/testnet/tx/571bfbd4fccbce996acf25f744bfd773c6ccb6e05b25daef348b60ab7f2ba984) |
+| 7 | 19,000 | 07:27:48 | 10 s | [776a3ac7](https://stellar.expert/explorer/testnet/tx/776a3ac7d5dbbd1971591ebe05edea149487636ad9218d4d4f424ef8a2649e29) |
+
+Payout 5 was late because the machine running the keeper lost its internet connection for about twelve minutes. Its cash was already in the treasury. The same outage delayed the redemption for payout 6 past the usual cut-off, and the lead time absorbed the delay.
+
+After payout 6, the fund froze the treasury ([67983415](https://stellar.expert/explorer/testnet/tx/679834158e73b7b5b9f1ddca171ee6e6b87d2c83a5b1fdd078cd5ab7c1b7dee0)) while payout 7 still needed fund shares. `plan()` stopped ordering and reported payout 7 as short by 13,994.80. The fund approved the treasury again ([8df6f3ce](https://stellar.expert/explorer/testnet/tx/8df6f3ce4b9271f8c75ffaa6911b4b92d3d9ea54a02db4521ee5a802490fe32e)), and the next sweeps redeemed the shares and paid it.
+
+`pnpm verify` checks every contract and transaction in [`deployments/testnet.json`](deployments/testnet.json).
+<!-- proof:end -->
+
+## Tests
+
+The contract tests include simulations of random payout schedules against the real fund desk, with next-day, two-day and three-day settlement, weekends, and days when nobody calls `sweep()`. Each one checks that every payout that could be met when it was added is paid the second it falls due. Sweeps in those tests run without any mocked signatures.
+
+## Layout
+
+```
+contracts/treasury     the treasury: payout schedule, buffer rule, orders
+contracts/desk         the stand-in fund desk
+contracts/interfaces   types and client shared by both
+scripts                deploy, demo, keeper and verify
+web                    landing page and dashboard (Next.js)
+deployments            recorded testnet deployment
+```
+
+## Licence
+
+[MIT](LICENSE)
