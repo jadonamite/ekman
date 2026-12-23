@@ -1,5 +1,4 @@
-:root,
-.graph-card {
+:root {
   --sm-bg: var(--surface);
   --sm-fg: var(--ink);
   --sm-muted: var(--ink-3);

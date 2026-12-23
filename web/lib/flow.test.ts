@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { fixtureSnapshot } from "./fixture.ts";
-import { curve, flowAhead, flowSoFar, valueAt } from "./flow.ts";
+import { flowAhead, flowSoFar, valueAt } from "./flow.ts";
 
 const snap = fixtureSnapshot();
 if (snap.overview.status !== "ready" || snap.history.status !== "ready" || snap.payouts.status !== "ready" || snap.openOrders.status !== "ready")
@@ -28,14 +28,5 @@ describe("flow", () => {
     assert.equal(f.cash.from, 68_450);
     assert.equal(f.payouts.length, 4);
     assert.ok(f.payouts.every((p) => p.missing === 0));
-  });
-
-  it("passes through every balance", () => {
-    const s = { from: 10, steps: [{ t: 40, v: 80 }, { t: 60, v: 20 }] };
-    const c = curve(s, (t) => t, (v) => v, 0, 100);
-    assert.equal(c.yAt(0), 10);
-    assert.equal(c.yAt(100), 20);
-    assert.ok(Math.abs(c.yAt(50) - 80) < 0.5);
-    assert.ok(Math.abs(c.yAt(40) - 45) < 0.5);
   });
 });

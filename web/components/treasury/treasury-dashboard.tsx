@@ -2,6 +2,7 @@
 
 import { ArrowsClockwise } from "@phosphor-icons/react/dist/ssr/ArrowsClockwise";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { FlowDots } from "@/components/dots/flow-dots";
 import { PillButton } from "@/components/kit/PillButton";
 import { SelectMenu } from "@/components/kit/SelectMenu";
 import { NavBar } from "@/components/site/nav-bar";
@@ -21,9 +22,8 @@ import {
 import { flowAhead, flowSoFar } from "@/lib/flow";
 import type { HistoryEntry, Order, Overview, Panel, Payout, TreasurySnapshot } from "@/lib/types";
 import { AddPayoutForm } from "./add-payout";
-import { FlowCard } from "./flow-card";
+import { CashCard, CutoffCard, PayoutsCard, PilesCard } from "./dot-cards";
 import { Eyebrow, ExternalLink, Ledger, Message, PanelBody, Section } from "./parts";
-import { StatCards } from "./stat-cards";
 import { useZone } from "./use-zone";
 
 const LINKS = [
@@ -198,49 +198,49 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
 
               {overview && <States overview={overview} snap={snap} zone={zone} />}
 
-              <PanelBody panel={figuresPanel} busy={refreshing} onRetry={refresh} skeleton="h-72">
+              <PanelBody panel={figuresPanel} busy={refreshing} onRetry={refresh} skeleton="h-[720px]">
                 {() =>
                   overview && snap.payouts.status === "ready" ? (
-                    <StatCards
-                      overview={overview}
-                      soFar={soFar}
-                      payouts={snap.payouts.data}
-                      now={now}
-                      zone={zone}
-                      cashCode={snap.cashCode}
-                      shareCode={snap.shareCode}
-                    />
-                  ) : null
-                }
-              </PanelBody>
-
-              <PanelBody panel={flowPanel} busy={refreshing} onRetry={refresh} skeleton="h-[420px]">
-                {() =>
-                  overview ? (
-                    flow ? (
-                      <FlowCard
-                        flow={flow}
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      <CashCard overview={overview} soFar={soFar} code={snap.cashCode} />
+                      <PilesCard overview={overview} code={snap.cashCode} />
+                      <CutoffCard overview={overview} read={now} zone={zone} />
+                      <PayoutsCard
+                        overview={overview}
+                        soFar={soFar}
+                        payouts={snap.payouts.data}
+                        read={now}
                         zone={zone}
-                        daySecs={overview.calendar.daySecs}
-                        title="Cash and fund"
-                        label={view === "past" ? "Paid out so far" : "Payouts ahead"}
-                        total={total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        aside={
-                          <div className="w-56">
-                            <SelectMenu value={view} onChange={setPicked} options={VIEWS} label="Period to show" />
-                          </div>
-                        }
-                        note={
-                          view === "past"
-                            ? "From the contract's own history. Fund shares are shown at today's price."
-                            : overview.paused
-                              ? "The treasury is paused. This is what happens if it resumes now."
-                              : "Projected from the current schedule, with orders settling on time."
-                        }
+                        code={snap.cashCode}
                       />
-                    ) : (
-                      <Message title="Nothing has moved yet">The graph starts with the first sweep or payout.</Message>
-                    )
+                      <div className="grid md:col-span-2">
+                        <PanelBody panel={flowPanel} busy={refreshing} onRetry={refresh} skeleton="h-[360px]">
+                          {() =>
+                            flow ? (
+                              <FlowDots
+                                flow={flow}
+                                zone={zone}
+                                title="Cash and fund"
+                                sub={
+                                  view === "past"
+                                    ? `Paid out ${total.toLocaleString("en-US")}. Shares at today's price`
+                                    : overview.paused
+                                      ? "Paused. This is what happens if it resumes now"
+                                      : `Projected, with ${total.toLocaleString("en-US")} to pay out`
+                                }
+                                aside={
+                                  <div className="w-56">
+                                    <SelectMenu value={view} onChange={setPicked} options={VIEWS} label="Period to show" />
+                                  </div>
+                                }
+                              />
+                            ) : (
+                              <Message title="Nothing has moved yet">The graph starts with the first sweep or payout.</Message>
+                            )
+                          }
+                        </PanelBody>
+                      </div>
+                    </div>
                   ) : null
                 }
               </PanelBody>

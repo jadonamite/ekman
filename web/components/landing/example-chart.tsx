@@ -1,6 +1,6 @@
 "use client";
 
-import { FlowCard } from "@/components/treasury/flow-card";
+import { FlowDots } from "@/components/dots/flow-dots";
 import { flowAhead } from "@/lib/flow";
 import type { ChartInput } from "@/lib/chart";
 
@@ -48,14 +48,6 @@ const FLOW = flowAhead(EXAMPLE);
 
 export function ExampleChart() {
   return (
-    <FlowCard
-      flow={FLOW}
-      zone="UTC"
-      daySecs={DAY}
-      title="Cash and fund"
-      label="Payouts ahead"
-      total="80,000"
-      numberedDays
-    />
+    <FlowDots flow={FLOW} zone="UTC" title="Cash and fund" sub="80,000 to pay out over 14 fund days" days={DAY} />
   );
 }

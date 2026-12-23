@@ -1,10 +1,16 @@
+const CASH_DOTS = [4, 4, 3, 1, 1, 1, 3, 3, 2, 1, 1, 1];
+
 /** Five tiles scattered around the headline: what the treasury holds and the fund's clock. */
 export function HeroTiles() {
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden="true">
       <Tile n={1} ground="bg-tile-ink text-white" label="Cash">
-        <svg viewBox="0 0 64 24" className="w-full" fill="none" stroke="var(--cash)" strokeWidth="3" strokeLinecap="round">
-          <path d="M2,5H8C18,5 14,19 24,19H28C38,19 34,8 44,8S50,18 62,18" />
+        <svg viewBox="0 0 72 24" className="w-full" fill="var(--cash)">
+          {CASH_DOTS.flatMap((height, c) =>
+            Array.from({ length: 4 }, (_, r) => (
+              <circle key={`${c}-${r}`} cx={3 + c * 6} cy={21 - r * 6} r={2.2} opacity={r < height ? 1 : 0.14} />
+            ))
+          )}
         </svg>
       </Tile>
       <Tile n={2} ground="bg-tile-ink text-white" label="Cut-off">
