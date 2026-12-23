@@ -1,0 +1,182 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/**
+ * Colour carries meaning: --cash is only cash, --shares only fund shares, and
+ * --critical only a shortfall or a freeze. Everything else stays neutral.
+ *
+ * Spacing: 4 8 12 16 24 32 48 64 96 px. Targets: 44px minimum. Text: 12 14 16 20 px, then
+ * display sizes. Radius: 12px panels, 28px footer, full pills. Motion: 160 to 350ms, off
+ * under reduced motion.
+ */
+:root,
+.act-dark {
+  color-scheme: dark;
+
+  --plane: #0d0d0d;
+  --surface: #1a1a19;
+  --surface-raised: #232321;
+  --rule: #2c2c2a;
+  --edge: #383835;
+
+  --ink: #ffffff;
+  --ink-2: #c3c2b7;
+  --ink-3: #898781;
+
+  --cash: #6fe3e0;
+  --shares: #c4f230;
+  --critical: #d03b3b;
+
+  --tile-ink: #141413;
+  --tile-bone: #eceae4;
+  --tile-radius: 22%;
+
+  --tracking-display: -0.035em;
+}
+
+html,
+body {
+  background: var(--plane);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Landing light act: crisp off-white paper that cuts hard to dark below the hero. */
+.act-light {
+  color-scheme: light;
+  --plane: #f2f2f2;
+  --surface: #ffffff;
+  --surface-raised: #f8f8f7;
+  --rule: #e2e2df;
+  --edge: #cfcfca;
+  --ink: #0a0a0a;
+  --ink-2: #52514d;
+  --ink-3: #66655f;
+  background: var(--plane);
+  color: var(--ink);
+}
+
+/* White graph cards. The lines use deeper steps of the cash and fund colours, readable on white. */
+.graph-card {
+  color-scheme: light;
+  --surface: #ffffff;
+  --surface-raised: #f4f4f2;
+  --rule: #ececea;
+  --edge: #dcdcd8;
+  --ink: #0a0a0a;
+  --ink-2: #52514d;
+  --ink-3: #6f6e68;
+  --cash-line: #0f9fa3;
+  --fund-line: #7aa010;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 24px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+
+.dotgrid {
+  background-size: 22px 22px;
+  background-position: -1px -1px;
+}
+
+.dotgrid-light {
+  background-image: radial-gradient(rgba(10, 10, 10, 0.13) 1px, transparent 1px);
+}
+
+.dotgrid-dark {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--plane);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Hero tiles. The arrangement stays the same at each width; the scale changes. */
+.hero-tile {
+  position: absolute;
+  overflow: hidden;
+  border-radius: var(--tile-radius);
+  box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.24);
+  transform: rotate(var(--tilt));
+}
+
+.hero-tile-1 { --tilt: -3deg; top: 4px; left: 16px; width: 76px; height: 76px; }
+.hero-tile-2 { --tilt: 3deg; bottom: 16px; left: 16px; width: 84px; height: 84px; }
+.hero-tile-3 { --tilt: -2deg; bottom: 12px; left: calc(50% - 48px); width: 84px; height: 84px; }
+.hero-tile-4 { --tilt: 4deg; top: 4px; right: 16px; width: 76px; height: 76px; }
+.hero-tile-5 { --tilt: -3deg; bottom: 16px; right: 16px; width: 100px; height: 100px; }
+
+@media (min-width: 1024px) {
+  .hero-tile { bottom: auto; }
+  .hero-tile-1 { top: 6%; left: 5%; width: clamp(104px, 8vw, 120px); height: clamp(104px, 8vw, 120px); }
+  .hero-tile-2 { top: 33%; left: 2.5%; width: clamp(136px, 10.5vw, 160px); height: clamp(136px, 10.5vw, 160px); }
+  .hero-tile-3 { top: 66%; left: 6%; width: clamp(144px, 12vw, 184px); height: clamp(144px, 12vw, 184px); }
+  .hero-tile-4 { top: 8%; right: 5%; width: clamp(112px, 9vw, 136px); height: clamp(112px, 9vw, 136px); }
+  .hero-tile-5 { top: 48%; right: 2.5%; width: clamp(168px, 14.5vw, 224px); height: clamp(168px, 14.5vw, 224px); }
+}
+
+/* A halftone word printed behind the closing line. */
+.ghost-word {
+  font-weight: 700;
+  font-size: clamp(9rem, 30vw, 26rem);
+  line-height: 0.86;
+  letter-spacing: -0.055em;
+  white-space: nowrap;
+  user-select: none;
+  color: transparent;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.2) 0.9px, transparent 1.3px),
+    linear-gradient(rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.03));
+  background-size: 5px 5px, 100% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.1);
+}
+
+/* Cash or shares on their way through an open order. */
+.in-transit {
+  background: repeating-linear-gradient(-45deg, var(--edge) 0 2px, transparent 2px 8px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  * {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
