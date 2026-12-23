@@ -4,6 +4,8 @@ Ekman is a treasury contract on Stellar for businesses that hold USDC to pay oth
 
 It is for payroll companies, marketplaces and payment businesses whose balance sits idle between pay dates.
 
+It runs on Stellar testnet at [ekman.namite.xyz](https://ekman.namite.xyz/treasury), where you can open a treasury of your own without a wallet.
+
 ![The treasury dashboard](docs/dashboard.png)
 
 ## Why it exists
@@ -82,7 +84,7 @@ The service creates its own fund on testnet the first time, which takes two to t
 
 ## The hosted version
 
-On the hosted site each visitor opens their own treasury, with 250,000 test dollars in it. The visitor is its owner: they add and cancel payouts, sweep and withdraw. They sign with the Varial wallet, or with a test key that is created in the browser and never leaves it.
+On [the hosted site](https://ekman.namite.xyz/treasury) each visitor opens their own treasury, with 250,000 test dollars in it. The visitor is its owner: they add and cancel payouts, sweep and withdraw. They sign with the Varial wallet, or with a test key that is created in the browser and never leaves it.
 
 `scripts/service.mjs` does the rest. It deploys the treasury with the visitor as owner, has the stand-in fund approve it, prices the fund, and calls `sweep` and `pay` when they are due. Those two calls are open to anyone, so the service never needs an owner's key.
 
