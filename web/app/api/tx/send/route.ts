@@ -42,7 +42,11 @@ export async function POST(request: Request) {
       }
       const result = await server.getTransaction(hash);
       if (result.status === "SUCCESS") return NextResponse.json({ hash });
-      if (result.status === "FAILED") return refuse("The transaction failed on the network. Refresh and try again.", 422);
+      if (result.status === "FAILED") {
+        console.error("[tx]", hash, JSON.stringify(result.resultXdr));
+        // A failed transaction changed nothing, so the browser may prepare a new one.
+        return NextResponse.json({ error: "The transaction failed on the network. Refresh and try again.", failed: true }, { status: 422 });
+      }
       if (expires && Number(result.latestLedgerCloseTime) > expires) {
         return refuse("The network was busy and did not take the transaction. Nothing changed, so you can try again.", 422);
       }

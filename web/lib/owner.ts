@@ -37,6 +37,9 @@ export function useOwner(): Owner | null {
   return owner?.treasury ? owner : null;
 }
 
+/** The network ran the transaction and rejected it, so nothing changed. */
+class FailedOnNetwork extends Error {}
+
 async function post<T>(url: string, body: object): Promise<T> {
   let res: Response;
   try {
@@ -48,7 +51,8 @@ async function post<T>(url: string, body: object): Promise<T> {
   } catch {
     throw new Error("Could not reach the service. It may be waking up, so try again in a minute.");
   }
-  const json = (await res.json().catch(() => ({}))) as T & { error?: string };
+  const json = (await res.json().catch(() => ({}))) as T & { error?: string; failed?: boolean };
+  if (json.failed) throw new FailedOnNetwork(json.error);
   if (!res.ok) throw new Error(json.error ?? "That did not go through. Try again.");
   return json;
 }
@@ -90,8 +94,8 @@ export async function openTreasury(kind: "guest" | "wallet"): Promise<Owner> {
   return owner;
 }
 
-/** Has the owner sign an action, sends it, and tells the service to look at the treasury. */
-export async function act(owner: Owner, action: string, body: object): Promise<string> {
+/** Prepares an action, has the owner sign it, and sends it. */
+async function signAndSend(owner: Owner, action: string, body: object): Promise<string> {
   const { xdr, passphrase } = await post<{ xdr: string; passphrase: string }>("/api/tx", {
     ...body,
     action,
@@ -110,7 +114,18 @@ export async function act(owner: Owner, action: string, body: object): Promise<s
     if (res.error || !res.signedTxXdr) throw new Error("The transaction was not signed in Varial.");
     signed = res.signedTxXdr;
   }
-  const { hash } = await post<{ hash: string }>("/api/tx/send", { xdr: signed });
+  return (await post<{ hash: string }>("/api/tx/send", { xdr: signed })).hash;
+}
+
+/**
+ * Carries out an owner's action and tells the service to look at the treasury. If the treasury
+ * changed while the action was on its way, it is prepared and signed once more.
+ */
+export async function act(owner: Owner, action: string, body: object): Promise<string> {
+  const hash = await signAndSend(owner, action, body).catch((err) => {
+    if (err instanceof FailedOnNetwork) return signAndSend(owner, action, body);
+    throw err;
+  });
   void fetch(`${SERVICE_URL}/wake/${owner.treasury}`, { method: "POST" }).catch(() => {});
   return hash;
 }

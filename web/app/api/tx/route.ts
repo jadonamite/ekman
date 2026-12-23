@@ -1,6 +1,7 @@
 import { contract, rpc, StrKey } from "@stellar/stellar-sdk";
 import { NextResponse } from "next/server";
 import { readClient } from "@/lib/clients";
+import { withHeadroom } from "@/lib/headroom";
 import { hostedFund, hostedOwner, isTreasuryId, SERVICE_URL } from "@/lib/hosted";
 import { readAmount, readPayout, readRecipient } from "@/lib/payout-input";
 import { explain, fail, refusal } from "@/lib/refusals";
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
     const tx = await contract.Client.invoke(client, action.method, args, { fee: FEE, timeoutInSeconds: VALID_SECS });
     if (tx.simulation && rpc.Api.isSimulationError(tx.simulation)) throw refusal(action.method, tx.simulation.error);
     if (!tx.built) throw new Error("The transaction was not built");
-    return NextResponse.json({ xdr: tx.built.toXdr(), passphrase: fund.passphrase });
+    return NextResponse.json({ xdr: withHeadroom(tx.built).toXdr(), passphrase: fund.passphrase });
   } catch (err) {
     return refuse(explain(err), 422);
   }
