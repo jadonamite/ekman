@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowsClockwise } from "@phosphor-icons/react/dist/ssr/ArrowsClockwise";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { FlowDots } from "@/components/dots/flow-dots";
 import { PillButton } from "@/components/kit/PillButton";
 import { SelectMenu } from "@/components/kit/SelectMenu";
 import { NavBar } from "@/components/site/nav-bar";
+import { NetworkToggle, WalletBar } from "@/components/site/wallet-bar";
 import {
   HISTORY_TEXT,
   addressUrl,
@@ -13,6 +13,7 @@ import {
   dateTime,
   describeNextMove,
   formatUnits,
+  parseUnits,
   relativeTime,
   shortAddress,
   timeFrom,
@@ -21,7 +22,8 @@ import {
 } from "@/lib/format";
 import { flowAhead, flowSoFar } from "@/lib/flow";
 import type { HistoryEntry, Order, Overview, Panel, Payout, TreasurySnapshot } from "@/lib/types";
-import { act, useOwner } from "@/lib/owner";
+import { Failure } from "@/lib/failure";
+import { act, useOwner, type Stage } from "@/lib/owner";
 import { AddPayoutForm } from "./add-payout";
 import { CashCard } from "./cards/cash";
 import { CutoffCard } from "./cards/cutoff";
@@ -29,6 +31,7 @@ import { PayoutsCard } from "./cards/payouts";
 import { PilesCard } from "./cards/piles";
 import { Eyebrow, ExternalLink, Ledger, Message, PanelBody, Section } from "./parts";
 import { OpenTreasury } from "./open-treasury";
+import { ActionDialog, type ActionText, type Progress } from "./opening/action-dialog";
 import { useZone } from "./use-zone";
 import { WithdrawForm } from "./withdraw";
 
@@ -38,14 +41,6 @@ const LINKS = [
 ];
 const POLL_MS = 15_000;
 const OWNED_POLL_MS = 6_000;
-/** What the page says once an owner's transaction is on the network. */
-const DONE: Record<string, string> = {
-  "add-payout": "Payout added. Ekman pays it when it falls due.",
-  cancel: "Payout cancelled.",
-  pay: "Payout sent.",
-  sweep: "Sweep done.",
-  withdraw: "Cash withdrawn.",
-};
 const HISTORY_SHOWN = 8;
 const PANELS = ["overview", "payouts", "openOrders", "history"] as const;
 const VIEWS = [
@@ -53,6 +48,14 @@ const VIEWS = [
   { value: "7", label: "Next 7 fund days" },
   { value: "past", label: "So far" },
 ];
+
+/** An owner's action, kept so that it can be tried or looked up again. */
+interface Job {
+  name: string;
+  path: string;
+  body: object;
+  text: ActionText;
+}
 
 interface Notice {
   text: string;
@@ -68,6 +71,9 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
   const [adding, setAdding] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const saved = useOwner();
+  const [job, setJob] = useState<Job | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [popup, setPopup] = useState(false);
   /** Set when this browser holds the key, or knows the wallet, of the treasury on the page. */
   const owner = snap.owner && saved?.treasury === snap.treasury && saved?.address === snap.owner ? saved : null;
   const canAct = snap.actionsEnabled || owner !== null;
@@ -106,21 +112,59 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
     return () => clearInterval(timer);
   }, [live, refresh, initial.owner]);
 
-  /** Sends an action and returns its error, if any. */
+  /**
+   * Carries out an owner's action in the pop-up. A refusal that a form can fix is returned to the
+   * form; everything else is shown on the receipt.
+   */
+  async function carryOut(next: Job, look?: () => Promise<unknown>): Promise<string | null> {
+    if (!owner) return null;
+    const tell = (state: Stage) => {
+      setJob(next);
+      setProgress({ state });
+      setPopup(true);
+    };
+    const at = () => Math.floor(Date.now() / 1000);
+    try {
+      if (look) tell("checking");
+      const hash = look ? String(await look()) : await act(owner, next.path, next.body, tell);
+      setJob(next);
+      setProgress({ state: "done", hash, at: at() });
+      setPopup(true);
+      if (next.name === "add") setAdding(false);
+      if (next.name === "withdraw") setWithdrawing(false);
+      void refresh();
+      return null;
+    } catch (err) {
+      if (!(err instanceof Failure)) console.error("[action]", err);
+      const failure = err instanceof Failure ? err : new Failure("site");
+      const inForm = next.name === "add" || next.name === "withdraw";
+      if (failure.why === "refused" && inForm) {
+        setPopup(false);
+        return failure.message;
+      }
+      setJob(next);
+      setProgress({ state: "failed", failure, at: at() });
+      setPopup(true);
+      return "";
+    }
+  }
+
+  async function again(look?: () => Promise<unknown>) {
+    if (!job) return;
+    setPending(job.name);
+    const error = await carryOut(job, look);
+    setPending(null);
+    if (error) setNotice({ text: error });
+  }
+
+  /** Sends an action and returns its error, if any. The error is empty when a pop-up shows it. */
   async function send(name: string, path: string, body: object): Promise<string | null> {
     setPending(name);
     setNotice(null);
     if (owner) {
-      try {
-        const hash = await act(owner, path, body);
-        setNotice({ text: DONE[path] ?? "Done.", hash });
-        await refresh();
-        return null;
-      } catch (err) {
-        return (err as Error).message;
-      } finally {
-        setPending(null);
-      }
+      const error = await carryOut({ name, path, body, text: actionText(path, body, snap) });
+      setPending(null);
+      return error;
     }
     try {
       const res = await fetch(`/api/actions/${path}`, {
@@ -179,20 +223,8 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
             links={LINKS}
             surface="dark"
             logoHeight={24}
-            action={
-              snap.source === "none" ? null : (
-                <button
-                  type="button"
-                  onClick={refresh}
-                  disabled={refreshing}
-                  aria-label="Refresh"
-                  className="inline-flex h-11 min-w-[44px] items-center justify-center gap-2 rounded-full border border-edge px-3 text-sm font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink sm:px-4"
-                >
-                  <ArrowsClockwise size={16} weight="bold" className={refreshing ? "animate-spin" : ""} aria-hidden />
-                  <span className="hidden sm:inline">Refresh</span>
-                </button>
-              )
-            }
+            action={<WalletBar address={saved?.address ?? null} />}
+            menuExtra={<NetworkToggle />}
           />
         </div>
       </header>
@@ -235,7 +267,7 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
                   onCancel={() => setWithdrawing(false)}
                   onSubmit={async (values) => {
                     const error = await send("withdraw", "withdraw", values);
-                    if (!error) setWithdrawing(false);
+                    if (error === null) setWithdrawing(false);
                     return error;
                   }}
                 />
@@ -320,7 +352,7 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
                   onCancel={() => setAdding(false)}
                   onSubmit={async (values) => {
                     const error = await send("add", "add-payout", values);
-                    if (!error) setAdding(false);
+                    if (error === null) setAdding(false);
                     return error;
                   }}
                 />
@@ -419,8 +451,67 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
           </>
         )}
       </main>
+      {job && progress && (
+        <ActionDialog
+          progress={progress}
+          text={job.text}
+          shown={popup}
+          onClose={() => setPopup(false)}
+          onRetry={() => again()}
+          onCheck={() => progress.state === "failed" && again(progress.failure.check)}
+        />
+      )}
     </div>
   );
+}
+
+/** What the receipt says about an owner's action. */
+function actionText(path: string, body: object, snap: TreasurySnapshot): ActionText {
+  const values = body as Record<string, unknown>;
+  const payouts = snap.payouts.status === "ready" ? snap.payouts.data : [];
+  const payout = payouts.find((p) => p.id === values.id);
+  const money = (raw: string) => `${formatUnits(raw)} ${snap.cashCode}`;
+  const typed = () => {
+    try {
+      return money(String(parseUnits(String(values.amount))));
+    } catch {
+      return String(values.amount);
+    }
+  };
+  const who = (address: string) => {
+    const name = snap.payees?.find((p) => p.address === address)?.name;
+    return name ? `${name[0].toUpperCase()}${name.slice(1)} (${shortAddress(address, 4)})` : shortAddress(address);
+  };
+  const scheduled: ActionText["fields"] = payout
+    ? [["Payout", `#${payout.id}, ${money(payout.amount)}`], ["To", who(payout.payee)]]
+    : [["Payout", `#${values.id}`]];
+
+  switch (path) {
+    case "add-payout":
+      return {
+        done: "Payout added",
+        note: "Ekman pays it when it falls due.",
+        failed: "Payout not added",
+        fields: [
+          ["Amount", typed()],
+          ["To", who(String(values.payee))],
+          ["Due", `In ${values.minutes} ${values.minutes === 1 ? "minute" : "minutes"}`],
+        ],
+      };
+    case "cancel":
+      return { done: "Payout cancelled", note: "It is off the schedule.", failed: "Payout not cancelled", fields: scheduled };
+    case "pay":
+      return { done: "Payout sent", note: "The payee has the money.", failed: "Payout not sent", fields: scheduled };
+    case "withdraw":
+      return {
+        done: "Cash withdrawn",
+        note: "It has left the treasury.",
+        failed: "Cash not withdrawn",
+        fields: [["Amount", typed()], ["To", who(String(values.to))]],
+      };
+    default:
+      return { done: "Sweep done", note: "Ekman checked your plan and placed any order it needs.", failed: "Sweep not done", fields: [] };
+  }
 }
 
 function Head({

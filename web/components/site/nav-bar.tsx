@@ -15,11 +15,14 @@ export function NavBar({
   surface = "light",
   action,
   logoHeight,
+  menuExtra,
 }: {
   links: NavItem[];
   surface?: "light" | "dark" | "pill" | "pill-light";
   action: React.ReactNode;
   logoHeight?: number;
+  /** Shown under the links in the phone menu. */
+  menuExtra?: React.ReactNode;
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -98,6 +101,7 @@ export function NavBar({
         links={links}
         pathname={pathname}
         onNavigate={() => setMenuOpen(false)}
+        extra={menuExtra}
       />
     </div>
   );
@@ -145,12 +149,14 @@ function MobileMenu({
   links,
   pathname,
   onNavigate,
+  extra,
 }: {
   open: boolean;
   onDark: boolean;
   links: NavItem[];
   pathname: string;
   onNavigate: () => void;
+  extra?: React.ReactNode;
 }) {
   return (
     <div
@@ -190,6 +196,7 @@ function MobileMenu({
           );
         })}
       </nav>
+      {extra && <div className="mt-2 border-t border-rule px-2 pt-2 md:hidden">{extra}</div>}
     </div>
   );
 }

@@ -4,7 +4,9 @@ import { readClient } from "@/lib/clients";
 import { withHeadroom } from "@/lib/headroom";
 import { hostedFund, hostedOwner, isTreasuryId, SERVICE_URL } from "@/lib/hosted";
 import { readAmount, readPayout, readRecipient } from "@/lib/payout-input";
-import { explain, fail, refusal } from "@/lib/refusals";
+import { ActionError, explain, fail, refusal } from "@/lib/refusals";
+import { testnetAnswers } from "@/lib/testnet";
+import type { Why } from "@/lib/failure";
 import type { FundConfig } from "@/lib/types";
 
 export const maxDuration = 30;
@@ -34,7 +36,7 @@ const ACTIONS: Record<string, { method: string; args: (fund: FundConfig, body: B
 
 /** Prepares a transaction for the owner's browser or wallet to sign. Nothing is sent here. */
 export async function POST(request: Request) {
-  const refuse = (error: string, status: number) => NextResponse.json({ error }, { status });
+  const refuse = (error: string, status: number, why?: Why) => NextResponse.json({ error, why }, { status });
   if (!SERVICE_URL) return refuse("This site has no hosted treasuries.", 404);
   let body: Body;
   try {
@@ -48,8 +50,9 @@ export async function POST(request: Request) {
   if (!action || !isTreasuryId(treasury) || typeof source !== "string" || !StrKey.isValidEd25519PublicKey(source)) {
     return refuse("The request is missing something.", 400);
   }
+  const fund = await hostedFund().catch(() => null);
+  if (!fund) return refuse("Our service did not answer.", 503, "service");
   try {
-    const fund = await hostedFund();
     if ((await hostedOwner(fund, treasury)) !== source) return refuse("Only the owner of this treasury can do that.", 403);
     const args = (await action.args(fund, body)) as Record<string, unknown> | null;
     const base = await readClient(fund, treasury);
@@ -59,6 +62,7 @@ export async function POST(request: Request) {
     if (!tx.built) throw new Error("The transaction was not built");
     return NextResponse.json({ xdr: withHeadroom(tx.built).toXdr(), passphrase: fund.passphrase });
   } catch (err) {
-    return refuse(explain(err), 422);
+    if (err instanceof ActionError) return refuse(err.message, 422);
+    return refuse(explain(err), 422, (await testnetAnswers()) ? "rejected" : "testnet");
   }
 }

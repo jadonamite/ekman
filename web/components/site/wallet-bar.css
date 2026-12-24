@@ -1,0 +1,77 @@
+/* Small to look at, 44px tall to press. */
+.net {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  height: 44px;
+  align-items: center;
+}
+
+.net::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0;
+  border: 1px solid var(--edge);
+  border-radius: 9999px;
+}
+
+.net button {
+  position: relative;
+  height: 44px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+  transition: color 160ms ease;
+}
+
+.net button:hover {
+  color: var(--ink);
+}
+
+.net button[aria-pressed="true"] {
+  color: var(--plane);
+}
+
+.net button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 12px 4px;
+  border-radius: 9999px;
+  background: var(--ink);
+}
+
+.net {
+  isolation: isolate;
+}
+
+.net button:focus-visible {
+  outline-offset: -8px;
+  border-radius: 9999px;
+}
+
+.wallet-address {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.wallet-address span {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 9999px;
+  white-space: nowrap;
+  transition: border-color 160ms ease;
+}
+
+.wallet-address:hover span {
+  border-color: var(--ink-3);
+}

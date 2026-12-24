@@ -5,7 +5,7 @@ const ERRORS: Record<string, Record<number, string>> = {
   sweep: { 1: PAUSED },
   pay: {
     1: PAUSED,
-    8: "That payout is no longer scheduled. Refresh to see the current list.",
+    8: "That payout is no longer scheduled. Reload the page to see the current list.",
     9: "That payout is not due yet.",
     10: "There is not enough cash on hand for this payout.",
   },
@@ -15,7 +15,7 @@ const ERRORS: Record<string, Record<number, string>> = {
     5: "The treasury cannot pay itself. Enter another address.",
     6: "The treasury already holds 50 payouts. Pay or cancel one first.",
   },
-  cancel_payout: { 8: "That payout is no longer scheduled. Refresh to see the current list." },
+  cancel_payout: { 8: "That payout is no longer scheduled. Reload the page to see the current list." },
   withdraw: {
     2: "Enter an amount above zero.",
     10: "There is not that much cash on hand. The rest is in the fund.",

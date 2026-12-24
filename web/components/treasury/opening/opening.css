@@ -1,0 +1,225 @@
+.opening-step {
+  animation: opening-step 260ms ease-out;
+}
+
+/* The printer: a slot, with the paper hanging below it. */
+.receipt-printer {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: 56px 24px 0;
+}
+
+.receipt-slot {
+  position: relative;
+  z-index: 2;
+  width: min(328px, 100%);
+  height: 8px;
+  border-radius: 9999px;
+  background: #050505;
+  box-shadow: 0 1px 0 #3a3a37, inset 0 2px 3px #000;
+}
+
+.receipt-feed {
+  width: min(296px, 100%);
+  margin-top: -4px;
+  padding: 0 24px 24px;
+  box-sizing: content-box;
+  /* Hides the paper above the slot only, so a torn strip can fall clear. */
+  clip-path: inset(0 -48px -160px);
+  perspective: 900px;
+}
+
+.receipt-paper {
+  --surface-raised: var(--tile-bone);
+  background: none;
+  filter: drop-shadow(0 12px 16px rgb(0 0 0 / 0.4));
+  transform: rotateX(var(--lean-x, 0deg)) rotateY(var(--lean-y, 0deg));
+  transform-origin: 50% 0;
+  transition: transform 200ms ease-out;
+  animation: receipt-feed 1250ms linear both;
+}
+
+.receipt-body {
+  --notch: 144px;
+  position: relative;
+  padding: 24px 24px 16px;
+  text-align: center;
+  background: #ffffff;
+  -webkit-mask:
+    radial-gradient(circle 8px at 0 var(--notch), #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 8px at 100% var(--notch), #0000 97%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 8px at 0 var(--notch), #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 8px at 100% var(--notch), #0000 97%, #000) right / 51% 100% no-repeat;
+}
+
+.receipt-fields {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  text-align: left;
+  border-top: 1px dashed var(--edge);
+}
+
+.receipt-stamp {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--tile-radius);
+  background: var(--tile-ink);
+  --ink: #ffffff;
+}
+
+.receipt-copy {
+  min-height: 24px;
+  position: relative;
+  text-decoration: underline dotted var(--ink-3);
+  text-underline-offset: 4px;
+}
+
+/* The target is 44px tall without moving the rows apart. */
+.receipt-copy::after {
+  content: "";
+  position: absolute;
+  inset: -10px -8px;
+}
+
+.receipt-copied {
+  position: absolute;
+  left: calc(100% + 8px);
+  padding: 0 8px;
+  border-radius: 9999px;
+  background: var(--tile-ink);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.receipt-copied[data-on] {
+  opacity: 1;
+  transform: none;
+}
+
+.receipt-strip,
+.receipt-body-last {
+  --hole: radial-gradient(circle 6px at 50% 100%, #0000 95%, #000) 50% 0 / 24px 100%;
+}
+
+.receipt-strip {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 16px 16px 20px;
+  background: #ffffff;
+  color: var(--ink);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  transform-origin: 0 0;
+  -webkit-mask: var(--hole);
+  mask: var(--hole);
+}
+
+.receipt-strip::before {
+  content: "";
+  position: absolute;
+  inset: 0 16px auto;
+  border-top: 1px dashed var(--edge);
+}
+
+.receipt-strip:active {
+  cursor: grabbing;
+}
+
+.receipt-strip:focus-visible {
+  outline-offset: -4px;
+}
+
+.receipt-body-last {
+  padding-bottom: 32px;
+  -webkit-mask: var(--hole);
+  mask: var(--hole);
+}
+
+.receipt-bars {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+
+.barcode {
+  display: block;
+  width: 100%;
+  height: 48px;
+  fill: currentColor;
+}
+
+.barcode rect {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: receipt-bar 260ms cubic-bezier(0.22, 1, 0.36, 1) calc(1300ms + var(--at) * 700ms) both;
+}
+
+/* The light that reads the barcode, once after printing and again on hover. */
+.receipt-bars::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 48px;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--cash) 80%, #ffffff 96%, transparent);
+  mix-blend-mode: screen;
+  animation: receipt-scan 1100ms ease-in-out 2500ms;
+}
+
+.receipt-strip:hover .receipt-bars::after {
+  animation: receipt-scan-again 1400ms ease-in-out infinite;
+}
+
+@media (max-width: 359px) {
+  .receipt-printer,
+  .receipt-feed { padding-inline: 16px; }
+  .receipt-body { padding-inline: 16px; }
+}
+
+@keyframes opening-step {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+/* Paper moves in short pushes, one per printed line. */
+@keyframes receipt-feed {
+  0% { translate: 0 -101%; }
+  18% { translate: 0 -80%; }
+  24% { translate: 0 -79%; }
+  44% { translate: 0 -52%; }
+  50% { translate: 0 -51%; }
+  72% { translate: 0 -21%; }
+  78% { translate: 0 -20%; }
+  100% { translate: 0 0; }
+}
+
+@keyframes receipt-bar {
+  from { opacity: 0; transform: scaleY(0.2); }
+}
+
+@keyframes receipt-scan {
+  0% { opacity: 0; transform: translateX(-48px); }
+  15%, 85% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(264px); }
+}
+
+@keyframes receipt-scan-again {
+  0% { opacity: 0; transform: translateX(-48px); }
+  15%, 85% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(264px); }
+}

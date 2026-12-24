@@ -2,6 +2,7 @@ import { StrKey } from "@stellar/stellar-sdk";
 import { NextResponse } from "next/server";
 import { SERVICE_URL } from "@/lib/hosted";
 import { callService } from "@/lib/service";
+import { testnetAnswers } from "@/lib/testnet";
 
 export const maxDuration = 60;
 
@@ -15,10 +16,13 @@ const bad = () => NextResponse.json({ error: "The owner has to be a Stellar acco
 async function relay(call: Promise<Response>) {
   try {
     const res = await call;
-    return NextResponse.json(await res.json(), { status: res.status });
+    const answer = await res.json();
+    if (res.status < 500 || (res.status === 503 && !answer.retry)) return NextResponse.json(answer, { status: res.status });
+    const why = (await testnetAnswers()) ? (res.status === 502 ? "rejected" : "service") : "testnet";
+    return NextResponse.json({ ...answer, why }, { status: res.status });
   } catch (err) {
     console.error("[open]", err);
-    return NextResponse.json({ error: "Our service on Render is not answering.", retry: true }, { status: 503 });
+    return NextResponse.json({ error: "Our service on Render is not answering.", why: "service", retry: true }, { status: 503 });
   }
 }
 

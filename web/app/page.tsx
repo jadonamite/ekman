@@ -5,6 +5,7 @@ import { HeroTiles } from "@/components/landing/hero-tiles";
 import { SweepTiming } from "@/components/landing/sweep-timing";
 import { LandingFooter } from "@/components/site/landing-footer";
 import { LandingNav } from "@/components/site/landing-nav";
+import { Preloader } from "@/components/site/preloader";
 
 /** Refreshes the page daily, so the footer year stays current. */
 export const revalidate = 86400;
@@ -30,6 +31,7 @@ const LEAD = "mt-6 max-w-prose text-base leading-relaxed text-ink-2";
 export default function LandingPage() {
   return (
     <>
+      <Preloader />
       <div className="act-light dotgrid dotgrid-light">
         <LandingNav />
         <section className="relative mx-auto flex min-h-[704px] w-full max-w-7xl items-center justify-center overflow-hidden px-4 py-32 sm:px-8 lg:min-h-[672px] lg:py-24">

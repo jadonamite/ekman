@@ -1,6 +1,7 @@
-import { Transaction } from "@stellar/stellar-sdk";
+import { rpc, Transaction } from "@stellar/stellar-sdk";
 import { after, NextResponse } from "next/server";
 import { rpcServer } from "@/lib/clients";
+import type { Why } from "@/lib/failure";
 import { hostedFund, isTreasuryId, SERVICE_URL } from "@/lib/hosted";
 
 export const maxDuration = 120;
@@ -10,12 +11,12 @@ const RESEND_MS = 6_000;
 
 /** Sends a transaction the owner has signed and waits for the network's answer. */
 export async function POST(request: Request) {
-  const refuse = (error: string, status: number) => NextResponse.json({ error }, { status });
+  const refuse = (error: string, status: number, why?: Why) => NextResponse.json({ error, why }, { status });
   if (!SERVICE_URL) return refuse("This site has no hosted treasuries.", 404);
   let tx: Transaction;
   let treasury: unknown;
   const fund = await hostedFund().catch(() => null);
-  if (!fund) return refuse("The service is starting. Try again in a minute.", 503);
+  if (!fund) return refuse("Our service did not answer.", 503, "service");
   try {
     const body = (await request.json()) as { xdr: string; treasury?: unknown };
     const { xdr } = body;
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
         const sent = await server.sendTransaction(tx);
         if (sent.status === "ERROR" && nextSend === 0) {
           console.error("[tx]", JSON.stringify(sent.errorResult ?? sent.status));
-          return refuse("The testnet did not accept the transaction. Wait a few seconds and try again.", 422);
+          return refuse("The testnet did not accept the transaction.", 422, "rejected");
         }
         nextSend = Date.now() + RESEND_MS;
       }
@@ -54,15 +55,38 @@ export async function POST(request: Request) {
       if (result.status === "FAILED") {
         console.error("[tx]", hash, JSON.stringify(result.resultXdr));
         // A failed transaction changed nothing, so the browser may prepare a new one.
-        return NextResponse.json({ error: "The transaction failed on the network. Refresh and try again.", failed: true }, { status: 422 });
+        return NextResponse.json({ error: "The transaction failed on the network.", failed: true }, { status: 422 });
       }
       if (expires && Number(result.latestLedgerCloseTime) > expires) {
-        return refuse("The network was busy and did not take the transaction. Nothing changed, so you can try again.", 422);
+        return refuse("The network did not take the transaction in time.", 422, "expired");
       }
     } catch (err) {
       console.error("[tx]", err);
     }
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
-  return refuse("The network has not confirmed this yet. Refresh in a moment to see if it went through.", 504);
+  return refuse("The network has not confirmed this yet.", 504);
+}
+
+/** What became of a transaction that was sent: done, failed, expired without being taken, or not known yet. */
+export async function GET(request: Request) {
+  const query = new URL(request.url).searchParams;
+  const hash = query.get("hash") ?? "";
+  const expires = Number(query.get("expires"));
+  if (!SERVICE_URL || !/^[0-9a-f]{64}$/.test(hash)) return NextResponse.json({ error: "The request is missing something." }, { status: 400 });
+  try {
+    const result = await rpcServer(await hostedFund()).getTransaction(hash);
+    const outcome =
+      result.status === rpc.Api.GetTransactionStatus.SUCCESS
+        ? "done"
+        : result.status === rpc.Api.GetTransactionStatus.FAILED
+          ? "failed"
+          : expires > 0 && Number(result.latestLedgerCloseTime) > expires
+            ? "expired"
+            : "unknown";
+    return NextResponse.json({ outcome }, { headers: { "Cache-Control": "no-store" } });
+  } catch (err) {
+    console.error("[tx]", err);
+    return NextResponse.json({ outcome: "unknown" }, { status: 503 });
+  }
 }

@@ -2,6 +2,7 @@ import { contract, StrKey } from "@stellar/stellar-sdk";
 import { readClient } from "./clients.ts";
 import { parseUnits } from "./format.ts";
 import { fail } from "./refusals.ts";
+import { testnetAnswers } from "./testnet.ts";
 import type { FundConfig } from "./types.ts";
 
 export function readAmount(input: unknown): bigint {
@@ -22,7 +23,9 @@ export async function readRecipient(cfg: FundConfig, input: unknown): Promise<st
   try {
     const cash = await readClient(cfg, cfg.cash);
     ready = (await contract.Client.invoke(cash, "authorized", { id: address })).result === true;
-  } catch {
+  } catch (err) {
+    // An outage says nothing about the address.
+    if (!(await testnetAnswers(cfg.rpcUrl))) throw err;
     ready = false;
   }
   if (!ready) fail(`That address cannot receive ${cfg.cashCode} yet. It needs a trustline for the test dollar.`);

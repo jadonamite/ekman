@@ -1,0 +1,78 @@
+/* The site's one modal size. Content is centred and the buttons sit at the foot. */
+:root {
+  --modal-w: 400px;
+  --modal-h: 640px;
+}
+
+.modal {
+  width: min(var(--modal-w), 100vw - 32px);
+  max-width: none;
+  height: min(var(--modal-h), 100dvh - 32px);
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden auto;
+  background: #161616;
+  color: var(--ink);
+  border: 1px solid #2c2c2a;
+  border-radius: 28px;
+}
+
+.modal[open] {
+  display: flex;
+  flex-direction: column;
+  animation: modal-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal::backdrop {
+  background: rgb(0 0 0 / 0.72);
+}
+
+.modal-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  color: var(--ink-2);
+}
+
+.modal-close:hover {
+  color: var(--ink);
+}
+
+.modal-foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  min-height: 84px;
+  padding: 16px 24px 24px;
+}
+
+/* On short screens the content scrolls and the buttons stay in view. */
+@media (max-height: 671px) {
+  .modal-foot {
+    position: sticky;
+    bottom: 0;
+    background: #161616;
+  }
+}
+
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal,
+  .modal *,
+  .modal *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
