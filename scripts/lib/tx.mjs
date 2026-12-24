@@ -242,6 +242,12 @@ async function sendAndWait(server, tx, maxTime) {
 }
 
 /**
+ * A transaction may only touch what its simulation touched. It fails when the contract's
+ * state changed in between, for example because a deposit landed, and a new simulation fixes it.
+ */
+const OUTGROWN = /exceeded_?limit/i;
+
+/**
  * Submits one operation and returns { hash, returnValue }. With `allowFailure`
  * a transaction that fails on chain is returned with its `reason` instead of thrown.
  */
@@ -265,6 +271,7 @@ export async function submit(server, signer, op, options = {}) {
     }
     const reason = failureReason(result);
     if (options.allowFailure) return { hash, status: result.status, reason };
+    if (OUTGROWN.test(reason) && !options.sorobanData && !options.footprint && attempt < 4) continue;
     throw Object.assign(new Error(`Transaction ${hash} failed: ${reason}`), { hash });
   }
   throw new Error("The transaction was not included in time");

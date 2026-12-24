@@ -84,18 +84,20 @@ The service creates its own fund on testnet the first time, which takes two to t
 
 ## The hosted version
 
-On [the hosted site](https://ekman.namite.xyz/treasury) each visitor opens their own treasury, with 250,000 test dollars in it. The visitor is its owner: they add and cancel payouts, sweep and withdraw. They sign with the Varial wallet, or with a test key that is created in the browser and never leaves it.
+On [the hosted site](https://ekman.namite.xyz/treasury) each visitor opens their own treasury, which starts empty. **Get test USDC** puts 250,000 test dollars in the visitor's wallet, and **Add money** moves any amount of them into the treasury with an ordinary token transfer. The visitor is the owner: they add and cancel payouts, sweep and withdraw. They sign with the Varial wallet, or with a test key that is created in the browser and never leaves it.
 
-`scripts/service.mjs` does the rest. It deploys the treasury with the visitor as owner, has the stand-in fund approve it, prices the fund, and calls `sweep` and `pay` when they are due. Those two calls are open to anyone, so the service never needs an owner's key.
+`scripts/service.mjs` does the rest. It deploys the treasury with the visitor as owner, has the stand-in fund approve it, prices the fund, and calls `sweep` and `pay` when they are due. Those two calls are open to anyone, so the service never needs an owner's key. It also hands out the test dollars, once a day per owner.
 
 The service has no database. Its testnet keys are derived from one seed, and the list of treasuries is stored as data entries on a Stellar account, so it can restart anywhere and carry on.
 
 | Setting | Used by | Purpose |
 | --- | --- | --- |
 | `EKMAN_SEED` | service | Random text of 32 characters or more. Render generates it from [`render.yaml`](render.yaml) |
+| `EKMAN_CASH_ISSUER` | service | Issuer of the USDC that treasuries hold. If it is not set, the fund issues its own test dollar and hands it out through **Get test USDC** |
 | `PORT` | service | Port to listen on, 4311 by default |
 | `STELLAR_RPC_URL`, `STELLAR_HORIZON_URL` | service, scripts | Other testnet servers to use |
 | `NEXT_PUBLIC_EKMAN_SERVICE_URL` | web | Address of the service. Without it `/treasury` shows your local deployment, or the recorded run |
+| `NEXT_PUBLIC_EKMAN_NETWORK` | web | `testnet` by default. `mainnet` points the site at the public network and Circle's USDC, without **Get test USDC**. The service only runs on testnet, so mainnet also needs an adapter for a real fund |
 | `NEXT_PUBLIC_SITE_URL` | web | Address of the site, for link previews and the sitemap |
 
 ## Proof on testnet

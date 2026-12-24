@@ -18,6 +18,8 @@ const PORT = Number(process.env.PORT || 4311);
 const POLL_MS = 5_000;
 /** A treasury with nothing scheduled and no open orders is looked at this often. */
 const IDLE_MS = 60_000;
+/** One where something just failed is looked at again after this. */
+const RETRY_MS = 15_000;
 const MAX_TREASURIES = 400;
 const MAX_BODY = 2_000;
 const HOUR = 3_600_000;
@@ -119,7 +121,7 @@ async function round(pricer) {
         const idle = state.orders.length === 0 && state.payouts.length === 0;
         nextLook.set(id, Date.now() + (idle ? IDLE_MS : POLL_MS));
         try {
-          await keeper.tend(state);
+          if (!(await keeper.tend(state))) nextLook.set(id, Date.now() + RETRY_MS);
         } catch (err) {
           log(`${id.slice(0, 6)}  ${err.message.slice(0, 200)}`);
         }

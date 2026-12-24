@@ -65,7 +65,7 @@ function Field({ label, children, right }: { label: string; children: ReactNode;
   return (
     <div className={right ? "text-right" : ""}>
       <dt className="text-xs text-ink-3">{label}</dt>
-      <dd className="flex min-h-6 items-center text-sm font-medium tnum">{children}</dd>
+      <dd className={`flex min-h-6 items-center text-sm font-medium tnum ${right ? "justify-end" : ""}`}>{children}</dd>
     </div>
   );
 }

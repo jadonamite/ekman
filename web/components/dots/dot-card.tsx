@@ -10,7 +10,7 @@ export function DotCard({
   children,
 }: {
   title: string;
-  sub: string;
+  sub?: string;
   aside?: ReactNode;
   left?: ReactNode;
   right?: ReactNode;
@@ -22,7 +22,7 @@ export function DotCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-medium leading-6">{title}</h2>
-          <p className="text-sm leading-5 text-ink-3">{sub}</p>
+          {sub && <p className="text-sm leading-5 text-ink-3">{sub}</p>}
         </div>
         {aside}
       </div>

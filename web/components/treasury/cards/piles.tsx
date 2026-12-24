@@ -22,6 +22,7 @@ export function PilesCard({ overview, code }: { overview: Overview; code: string
     { name: "Moving", parts: [["cash/0.55", toCash], ["shares/0.55", toFund]] as [string, number][] },
   ];
   const amounts = piles.map((p) => p.parts.reduce((sum, [, v]) => sum + v, 0));
+  const total = amounts.reduce((a, b) => a + b, 0);
   const per = dotValue(Math.max(...amounts, 1), PILE_COLS * PILE_ROWS - 1);
   const cols = PILE_COLS * 3 + GAP * 2;
   const key = JSON.stringify([piles, per]);
@@ -41,9 +42,9 @@ export function PilesCard({ overview, code }: { overview: Overview; code: string
   return (
     <DotCard
       title="Where the money is"
-      sub={`1 dot represents ${money(per)} ${code}`}
+      sub={total > 0 ? `1 dot represents ${money(per)} ${code}` : undefined}
       left="Total"
-      right={`${money(amounts.reduce((a, b) => a + b, 0))} ${code}`}
+      right={`${money(total)} ${code}`}
     >
       <div>
         <DotField
