@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { OWNER_KEY } from "./consent-key";
 import { Failure, isWhy, unreachable, walletWhy } from "./failure";
+import { NETWORK } from "./network";
 
 /** The treasury this browser opened. `secret` is set only for a test key made here. */
 export interface Owner {
@@ -80,7 +81,7 @@ async function checkNetwork(varial: Varial, passphrase: string) {
   if (network.networkPassphrase && network.networkPassphrase !== passphrase) throw new Failure("network");
 }
 
-/** Asks the Varial extension for the visitor's address, on testnet. */
+/** Asks the Varial extension for the visitor's address. */
 async function walletAddress(passphrase: string): Promise<string> {
   const varial = await findVarial();
   const access = await varial.requestAccess();
@@ -104,12 +105,11 @@ async function walletSign(owner: Owner, xdr: string, passphrase: string): Promis
   return res.signedTxXdr;
 }
 
-const TESTNET = "Test SDF Network ; September 2015";
 const KEEP_ASKING_MS = 120_000;
 const ASK_AGAIN_MS = 3_000;
 const LOOK_MS = 1_200;
 
-export const OPENING_STEPS = ["create", "approve", "fund", "record"] as const;
+export const OPENING_STEPS = ["create", "approve", "record"] as const;
 
 export type Waiting = "offline" | "service" | "testnet";
 
@@ -185,7 +185,7 @@ export interface Opened extends Owner {
 export async function openTreasury(kind: "guest" | "wallet", tell: (news: OpeningNews) => void): Promise<Opened> {
   let owner: Owner;
   if (kind === "wallet") {
-    owner = { treasury: "", address: await walletAddress(TESTNET) };
+    owner = { treasury: "", address: await walletAddress(NETWORK.passphrase) };
   } else {
     const saved = read();
     if (saved?.secret) {
@@ -268,17 +268,17 @@ async function signAndSend(owner: Owner, action: string, body: object, tell: (st
   });
   let signed: string;
   if (owner.secret) {
-    const tx = new Transaction(ready.xdr, TESTNET);
+    const tx = new Transaction(ready.xdr, NETWORK.passphrase);
     tx.sign(Keypair.fromSecret(owner.secret));
     signed = tx.toXdr();
   } else {
     tell("signing");
-    signed = await walletSign(owner, ready.xdr, ready.passphrase ?? TESTNET);
+    signed = await walletSign(owner, ready.xdr, ready.passphrase ?? NETWORK.passphrase);
   }
   if (navigator.onLine === false) throw new Failure("offline");
 
   tell("sending");
-  const tx = new Transaction(signed, TESTNET);
+  const tx = new Transaction(signed, NETWORK.passphrase);
   const hash = Array.from(tx.hash(), (byte) => byte.toString(16).padStart(2, "0")).join("");
   const res = await post("/api/tx/send", { xdr: signed, treasury: owner.treasury }).catch(() => null);
   const answer = (await res?.json().catch(() => null)) as { hash?: string; error?: string; why?: string; failed?: boolean } | null;
@@ -304,4 +304,42 @@ export async function act(owner: Owner, action: string, body: object, tell: (sta
   } catch (err) {
     throw err instanceof FailedOnNetwork ? new Failure("rejected") : err;
   }
+}
+
+/** The dollars in the owner's wallet. Null when it has not accepted them, undefined when nobody answered. */
+export async function readWallet(owner: string): Promise<string | null | undefined> {
+  const res = await fetch(`/api/wallet?owner=${owner}`, { cache: "no-store" }).catch(() => null);
+  if (!res?.ok) return undefined;
+  return ((await res.json().catch(() => null)) as { cash?: string | null } | null)?.cash;
+}
+
+/** Finds out whether test dollars were sent. Never asks for them again. */
+async function settleTestCash(owner: string): Promise<string> {
+  const giveUp = Date.now() + SETTLE_AGAIN_MS;
+  do {
+    const res = await fetch(`/api/usdc?owner=${owner}`).catch(() => null);
+    const found = res?.ok ? ((await res.json().catch(() => null)) as { sending?: boolean; hash?: string | null } | null) : null;
+    if (found?.hash) return found.hash;
+    if (found && !found.sending) throw new Failure("service");
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  } while (Date.now() < giveUp);
+  throw new Failure<string>("unknown", "We lost contact before the test USDC was confirmed. It may already be in your wallet.", () =>
+    settleTestCash(owner),
+  );
+}
+
+/** Puts test dollars in the owner's wallet. The wallet has to accept them first, which the owner signs. */
+export async function getTestCash(owner: Owner, tell: (stage: Stage) => void): Promise<string> {
+  if ((await readWallet(owner.address)) === null) await act(owner, "accept-usdc", {}, tell);
+  tell("sending");
+  const res = await fetch("/api/usdc", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ owner: owner.address }),
+  }).catch(() => null);
+  const answer = (await res?.json().catch(() => null)) as { hash?: string; error?: string; why?: string; retry?: boolean } | null;
+  if (answer?.hash) return answer.hash;
+  if (answer?.error && !answer.retry) throw refusal(answer);
+  tell("checking");
+  return settleTestCash(owner.address);
 }

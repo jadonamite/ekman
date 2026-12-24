@@ -1,3 +1,4 @@
+import { NETWORK } from "./network.ts";
 import { DECIMALS, type HistoryKind, type Order, type Overview, type Payout } from "./types.ts";
 
 const UNIT = 10n ** BigInt(DECIMALS);
@@ -157,7 +158,7 @@ export const HISTORY_TEXT: Record<HistoryKind, { label: string; unit: "cash" | "
   Withdrawn: { label: "Withdrawn by the owner", unit: "cash", about: null },
 };
 
-const EXPLORER = "https://stellar.expert/explorer/testnet";
+const EXPLORER = NETWORK.explorer;
 export const txUrl = (hash: string) => `${EXPLORER}/tx/${encodeURIComponent(hash)}`;
 export const contractUrl = (id: string) => `${EXPLORER}/contract/${encodeURIComponent(id)}`;
 export const addressUrl = (address: string) =>

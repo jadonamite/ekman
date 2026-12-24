@@ -1,13 +1,23 @@
-import { rpc, Transaction } from "@stellar/stellar-sdk";
+import { Asset, rpc, Transaction } from "@stellar/stellar-sdk";
 import { after, NextResponse } from "next/server";
 import { rpcServer } from "@/lib/clients";
 import type { Why } from "@/lib/failure";
 import { hostedFund, isTreasuryId, SERVICE_URL } from "@/lib/hosted";
+import type { FundConfig } from "@/lib/types";
+import { cashAsset } from "@/lib/wallet";
 
 export const maxDuration = 120;
 
 const WAIT_MS = 105_000;
 const RESEND_MS = 6_000;
+
+/** Only what this site prepares is sent: contract calls, and accepting the dollar. */
+function ours(tx: Transaction, fund: FundConfig): boolean {
+  const [op, ...more] = tx.operations;
+  if (!op || more.length > 0) return false;
+  if (op.type === "invokeHostFunction") return true;
+  return op.type === "changeTrust" && op.line instanceof Asset && cashAsset(fund).equals(op.line);
+}
 
 /** Sends a transaction the owner has signed and waits for the network's answer. */
 export async function POST(request: Request) {
@@ -23,7 +33,7 @@ export async function POST(request: Request) {
     treasury = body.treasury;
     if (typeof xdr !== "string" || xdr.length > 50_000) throw new Error();
     tx = new Transaction(xdr, fund.passphrase);
-    if (tx.operations.length !== 1 || tx.operations[0].type !== "invokeHostFunction") throw new Error();
+    if (!ours(tx, fund)) throw new Error();
   } catch {
     return refuse("The signed transaction could not be read.", 400);
   }

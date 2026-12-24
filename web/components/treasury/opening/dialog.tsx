@@ -12,7 +12,6 @@ import "./opening.css";
 export const STEPS = [
   "Creating your treasury on Stellar",
   "Waiting for the fund's approval",
-  "Adding 250,000 test USDC",
   "Almost there",
 ];
 

@@ -19,6 +19,8 @@ export interface ActionText {
   done: string;
   note: string;
   failed: string;
+  /** What a failure left as it was. */
+  unchanged?: string;
   fields: [label: string, value: string][];
 }
 
@@ -70,7 +72,7 @@ export function ActionDialog({
           title={progress.failure.check ? "Not confirmed yet" : text.failed}
           reason={progress.failure.message}
           fields={text.fields}
-          outcome={progress.failure.check ? "The result is not known. Check again before repeating the action." : "Nothing was changed."}
+          outcome={progress.failure.check ? "The result is not known. Check again before repeating the action." : (text.unchanged ?? "Nothing was changed.")}
           at={progress.at}
         />
       ) : (

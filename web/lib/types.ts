@@ -103,6 +103,7 @@ export interface FundConfig {
   share: string;
   cashCode: string;
   shareCode: string;
+  cashIssuer: string;
   shareIssuer: string;
   deskAdmin: string;
   /** Accounts that can receive the test dollar, offered as payees. */

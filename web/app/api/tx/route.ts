@@ -1,13 +1,14 @@
-import { contract, rpc, StrKey } from "@stellar/stellar-sdk";
+import { contract, Operation, rpc, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
 import { NextResponse } from "next/server";
-import { readClient } from "@/lib/clients";
+import { readClient, rpcServer } from "@/lib/clients";
 import { withHeadroom } from "@/lib/headroom";
 import { hostedFund, hostedOwner, isTreasuryId, SERVICE_URL } from "@/lib/hosted";
-import { readAmount, readPayout, readRecipient } from "@/lib/payout-input";
+import { readAmount, readDeposit, readPayout, readRecipient } from "@/lib/payout-input";
 import { ActionError, explain, fail, refusal } from "@/lib/refusals";
 import { testnetAnswers } from "@/lib/testnet";
 import type { Why } from "@/lib/failure";
 import type { FundConfig } from "@/lib/types";
+import { cashAsset } from "@/lib/wallet";
 
 export const maxDuration = 30;
 
@@ -23,16 +24,33 @@ const payoutId = (body: Body) => {
   return { id: BigInt(body.id as string) };
 };
 
-const ACTIONS: Record<string, { method: string; args: (fund: FundConfig, body: Body) => object | null | Promise<object> }> = {
+interface Action {
+  method: string;
+  /** The contract to call, when it is not the treasury. */
+  on?: "cash";
+  args: (fund: FundConfig, body: Body) => object | null | Promise<object>;
+}
+
+const ACTIONS: Record<string, Action> = {
   "add-payout": { method: "add_payout", args: readPayout },
   cancel: { method: "cancel_payout", args: (_, body) => payoutId(body) },
   pay: { method: "pay", args: (_, body) => payoutId(body) },
   sweep: { method: "sweep", args: () => null },
+  deposit: { method: "transfer", on: "cash", args: readDeposit },
   withdraw: {
     method: "withdraw",
     args: async (fund, body) => ({ amount: readAmount(body.amount), to: await readRecipient(fund, body.to) }),
   },
 };
+
+/** Lets the owner's account hold the dollar. */
+async function acceptCash(fund: FundConfig, source: string): Promise<string> {
+  return new TransactionBuilder(await rpcServer(fund).getAccount(source), { fee: FEE, networkPassphrase: fund.passphrase })
+    .addOperation(Operation.changeTrust({ asset: cashAsset(fund) }))
+    .setTimeout(VALID_SECS)
+    .build()
+    .toXdr();
+}
 
 /** Prepares a transaction for the owner's browser or wallet to sign. Nothing is sent here. */
 export async function POST(request: Request) {
@@ -47,15 +65,17 @@ export async function POST(request: Request) {
   }
   const { treasury, source } = body;
   const action = Object.hasOwn(ACTIONS, String(body.action)) ? ACTIONS[String(body.action)] : null;
-  if (!action || !isTreasuryId(treasury) || typeof source !== "string" || !StrKey.isValidEd25519PublicKey(source)) {
+  const accepting = body.action === "accept-usdc";
+  if ((!action && !accepting) || !isTreasuryId(treasury) || typeof source !== "string" || !StrKey.isValidEd25519PublicKey(source)) {
     return refuse("The request is missing something.", 400);
   }
   const fund = await hostedFund().catch(() => null);
   if (!fund) return refuse("Our service did not answer.", 503, "service");
   try {
     if ((await hostedOwner(fund, treasury)) !== source) return refuse("Only the owner of this treasury can do that.", 403);
+    if (!action) return NextResponse.json({ xdr: await acceptCash(fund, source), passphrase: fund.passphrase });
     const args = (await action.args(fund, body)) as Record<string, unknown> | null;
-    const base = await readClient(fund, treasury);
+    const base = await readClient(fund, action.on === "cash" ? fund.cash : treasury);
     const client = new contract.Client(base.spec, { ...base.options, publicKey: source });
     const tx = await contract.Client.invoke(client, action.method, args, { fee: FEE, timeoutInSeconds: VALID_SECS });
     if (tx.simulation && rpc.Api.isSimulationError(tx.simulation)) throw refusal(action.method, tx.simulation.error);

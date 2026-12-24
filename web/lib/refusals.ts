@@ -16,6 +16,10 @@ const ERRORS: Record<string, Record<number, string>> = {
     6: "The treasury already has 50 scheduled payouts. Pay or cancel one before adding another.",
   },
   cancel_payout: { 8: "That payout is no longer scheduled. Reload the page to see the current list." },
+  transfer: {
+    10: "There is not enough USDC in your wallet for this amount.",
+    13: "Your wallet does not hold USDC yet.",
+  },
   withdraw: {
     2: "Enter an amount greater than zero.",
     10: "There is not enough cash in the treasury. The remaining balance is in the fund.",

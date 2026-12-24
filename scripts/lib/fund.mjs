@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import {
+  Address,
   Asset,
   AuthClawbackEnabledFlag,
   AuthRequiredFlag,
@@ -7,12 +8,11 @@ import {
   Keypair,
   Operation,
   StrKey,
+  xdr,
 } from "@stellar/stellar-sdk";
-import { CALENDAR, HORIZON_URL, PASSPHRASE, RPC_URL, UNIT } from "./config.mjs";
+import { CALENDAR, CASH, HORIZON_URL, PASSPHRASE, RPC_URL, UNIT } from "./config.mjs";
 import {
-  CASH_CODE,
   SHARE_CODE,
-  TREASURY_CASH,
   calendarArg,
   treasuryArgs,
 } from "./deploy.mjs";
@@ -24,6 +24,7 @@ import {
   chainTime,
   deployContract,
   deploySac,
+  hasContract,
   read,
   submit,
   withRetry,
@@ -48,6 +49,27 @@ export function keysFrom(seed) {
       Keypair.fromRawEd25519Seed(crypto.createHmac("sha256", seed).update(`ekman:${role}`).digest()),
     ]),
   );
+}
+
+const saltFor = (owner) => crypto.createHash("sha256").update(`ekman:treasury:${owner}`).digest();
+
+/** The address a contract gets when `deployer` creates it with `salt`. */
+export function contractIdFor(deployer, salt) {
+  const preimage = xdr.HashIdPreimage.envelopeTypeContractId(
+    new xdr.HashIdPreimageContractId({
+      networkId: crypto.createHash("sha256").update(PASSPHRASE).digest(),
+      contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(
+        new xdr.ContractIdPreimageFromAddress({ address: Address.fromString(deployer).toScAddress(), salt }),
+      ),
+    }),
+  );
+  return StrKey.encodeContract(crypto.createHash("sha256").update(preimage.toXdr()).digest());
+}
+
+/** Waits for every job to end, then throws the first failure. */
+async function allDone(jobs) {
+  const failed = (await Promise.allSettled(jobs)).find((r) => r.status === "rejected");
+  if (failed) throw failed.reason;
 }
 
 /** The registry account's data entries: the fund desk, and every treasury with its opening time. */
@@ -75,6 +97,15 @@ export class Fund {
     this.treasuries = new Map();
   }
 
+  /** Whether the dollar is a test one that this fund can print. */
+  get printsCash() {
+    return CASH.issuer === null;
+  }
+
+  get cashIssuer() {
+    return CASH.issuer ?? this.id("cashIssuer");
+  }
+
   id(role) {
     return this.keys[role].publicKey();
   }
@@ -92,9 +123,21 @@ export class Fund {
     return this.send("cashIssuer", call(this.cash, "mint", [arg.address(to), arg.i128(amount)]));
   }
 
+  /** The dollars in an account, or null when it has not accepted them. */
+  async cashOf(account) {
+    const key = xdr.LedgerKey.trustline(
+      new xdr.LedgerKeyTrustLine({
+        accountId: Keypair.fromPublicKey(account).xdrAccountId(),
+        asset: new Asset(CASH.code, this.cashIssuer).toTrustLineXdrObject(),
+      }),
+    );
+    const { entries } = await withRetry(() => this.server.getLedgerEntries(key));
+    return entries.length > 0 ? BigInt(entries[0].val.value.balance) : null;
+  }
+
   /** Finds the fund this seed owns, or creates it. A start that was cut short is continued. */
   async start() {
-    const cashAsset = new Asset(CASH_CODE, this.id("cashIssuer"));
+    const cashAsset = new Asset(CASH.code, this.cashIssuer);
     const shareAsset = new Asset(SHARE_CODE, this.id("shareIssuer"));
     this.cash = cashAsset.contractId(PASSPHRASE);
     this.share = shareAsset.contractId(PASSPHRASE);
@@ -149,7 +192,7 @@ export class Fund {
       // Already open: a previous start got this far.
       if (!err.contractCode) throw err;
     }
-    await this.mint(desk, FUND_CASH);
+    if (this.printsCash) await this.mint(desk, FUND_CASH);
     await this.record(READY_ENTRY, "1");
   }
 
@@ -165,33 +208,52 @@ export class Fund {
     return [...this.treasuries.values()].findLast((t) => t.owner === owner) ?? null;
   }
 
-  /**
-   * Deploys a treasury that `owner` controls, approves it at the fund and gives it test dollars.
-   * `onStep` hears which of these is still under way: "create", "approve", "fund", then "record".
-   */
-  async open(owner, onStep = () => {}) {
-    onStep("create");
-    const { contractId } = await this.lanes.run("opener", () =>
-      deployContract(
-        this.server,
-        this.keys.opener,
-        this.code.treasury,
-        treasuryArgs({ owner, cash: this.cash, share: this.share, desk: this.desk }),
-      ),
+  /** Every owner has one treasury address here, known before anything is deployed. */
+  addressFor(owner) {
+    return contractIdFor(this.id("opener"), saltFor(owner));
+  }
+
+  has(contractId) {
+    return hasContract(this.server, contractId);
+  }
+
+  deploy(owner) {
+    const args = treasuryArgs({ owner, cash: this.cash, share: this.share, desk: this.desk });
+    return this.lanes.run("opener", () =>
+      deployContract(this.server, this.keys.opener, this.code.treasury, args, saltFor(owner)),
     );
+  }
+
+  /**
+   * Deploys a treasury that `owner` controls and approves it at the fund. It opens empty.
+   * An opening that was cut short is continued: the address never changes, so there is no second one.
+   * `onStep` hears which step is under way: "create", "approve", then "record".
+   */
+  async open(owner, onStep = () => {}, prepare = async () => {}) {
+    const id = this.addressFor(owner);
+    onStep("create");
+    // Everything is waited for, so a failure never leaves work running behind it.
+    await allDone([this.ensureDeployed(id, owner), prepare()]);
     onStep("approve");
-    const at = Math.floor(Date.now() / 1000);
-    await Promise.all([
-      this.send("deskAdmin", call(this.desk, "approve", [arg.address(contractId)])).then(() => onStep("fund")),
-      this.mint(contractId, TREASURY_CASH),
-    ]);
+    await this.send("deskAdmin", call(this.desk, "approve", [arg.address(id)]));
     onStep("record");
     // Recorded last, so a treasury on the list is always ready to use.
     // An entry holds 64 bytes, so the time is written in base 36.
-    await this.record(contractId, `${at.toString(36)} ${owner}`);
-    const treasury = { id: contractId, owner, at };
-    this.treasuries.set(contractId, treasury);
+    const at = Math.floor(Date.now() / 1000);
+    await this.record(id, `${at.toString(36)} ${owner}`);
+    const treasury = { id, owner, at };
+    this.treasuries.set(id, treasury);
     return treasury;
+  }
+
+  async ensureDeployed(id, owner) {
+    if (await this.has(id)) return;
+    try {
+      await this.deploy(owner);
+    } catch (err) {
+      // The answer can get lost after the network has done the work.
+      if (!(await this.has(id))) throw err;
+    }
   }
 
   /** Public facts the web app needs. */
@@ -203,9 +265,9 @@ export class Fund {
       desk: this.desk,
       cash: this.cash,
       share: this.share,
-      cashCode: CASH_CODE,
+      cashCode: CASH.code,
       shareCode: SHARE_CODE,
-      cashIssuer: this.id("cashIssuer"),
+      cashIssuer: this.cashIssuer,
       shareIssuer: this.id("shareIssuer"),
       deskAdmin: this.id("deskAdmin"),
       payees: PAYEES.map((name) => ({ name, address: this.id(name) })),

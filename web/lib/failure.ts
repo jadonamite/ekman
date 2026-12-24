@@ -1,3 +1,5 @@
+import { NETWORK } from "./network.ts";
+
 /** Why something the visitor asked for did not finish. */
 export type Why =
   | "offline"
@@ -27,7 +29,7 @@ const TEXT: Record<Exclude<Why, "refused" | "unknown">, string> = {
   missing: "Varial is not installed or is turned off in this browser. Turn it on, then reload this page.",
   locked: "Varial is locked. Unlock it with your password, then try again.",
   declined: "The request was declined or closed in Varial. To continue, try again and approve it.",
-  network: "Varial is connected to another network. Switch it to Testnet, then try again.",
+  network: `Varial is connected to another network. Switch it to ${NETWORK.name}, then try again.`,
   account: "Varial is connected to another account. Switch to the account that owns this treasury, then try again.",
   wallet: "Varial could not complete the request. Open Varial to check it, then try again.",
   storage: "This browser is not allowing the site to save your key. Turn off private browsing, then reload the page.",

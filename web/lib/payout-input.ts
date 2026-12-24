@@ -1,9 +1,10 @@
 import { contract, StrKey } from "@stellar/stellar-sdk";
 import { readClient } from "./clients.ts";
-import { parseUnits } from "./format.ts";
+import { formatUnits, parseUnits } from "./format.ts";
 import { fail } from "./refusals.ts";
 import { testnetAnswers } from "./testnet.ts";
 import type { FundConfig } from "./types.ts";
+import { walletCash } from "./wallet.ts";
 
 export function readAmount(input: unknown): bigint {
   try {
@@ -41,4 +42,13 @@ export async function readPayout(cfg: FundConfig, body: Record<string, unknown>)
   const amount = readAmount(body.amount);
   const payee = await readRecipient(cfg, body.payee);
   return { payee, amount, due: BigInt(Math.floor(Date.now() / 1000) + minutes * 60) };
+}
+
+/** Checks an amount against the owner's wallet and returns the arguments that move it to the treasury. */
+export async function readDeposit(cfg: FundConfig, body: Record<string, unknown>) {
+  const amount = readAmount(body.amount);
+  const held = (await walletCash(cfg, String(body.source))) ?? 0n;
+  if (held === 0n) fail(`There is no ${cfg.cashCode} in your wallet yet.`);
+  if (amount > held) fail(`Your wallet has ${formatUnits(held)} ${cfg.cashCode}. Enter that amount or less.`);
+  return { from: String(body.source), to: String(body.treasury), amount };
 }

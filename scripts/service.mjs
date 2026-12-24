@@ -2,10 +2,12 @@ import http from "node:http";
 import { StrKey } from "@stellar/stellar-sdk";
 import { visitorOf } from "./lib/caller.mjs";
 import { deploymentPath, readDeploymentFile } from "./lib/deployment.mjs";
+import { Faucet } from "./lib/faucet.mjs";
 import { Fund, KEEPER_ROLES } from "./lib/fund.mjs";
 import { Keeper } from "./lib/keeper.mjs";
 import { fundWithFriendbot } from "./lib/keys.mjs";
 import { Lanes, Limit } from "./lib/lanes.mjs";
+import { Refusal } from "./lib/refusal.mjs";
 import { chainTime, connect, sleep } from "./lib/tx.mjs";
 
 /*
@@ -27,6 +29,7 @@ const perVisitor = new Limit(3, HOUR);
 const overall = new Limit(40, HOUR);
 
 let fund = null;
+let faucet = null;
 let problem = null;
 let lastRound = 0;
 const opening = new Map();
@@ -35,15 +38,6 @@ const steps = new Map();
 const keepers = new Map();
 const nextLook = new Map();
 const keeperLanes = new Lanes();
-
-class Refusal extends Error {
-  /** `retry` tells the caller that the same request will work shortly. */
-  constructor(status, message, retry) {
-    super(message);
-    this.status = status;
-    this.retry = retry;
-  }
-}
 
 async function open(owner, visitor) {
   const existing = fund.treasuryOf(owner);
@@ -64,7 +58,7 @@ async function open(owner, visitor) {
   }
   const job = (async () => {
     // The owner's account needs test XLM to pay for its own transactions.
-    const [treasury] = await Promise.all([fund.open(owner, (step) => steps.set(owner, step)), fundWithFriendbot(owner)]);
+    const treasury = await fund.open(owner, (step) => steps.set(owner, step), () => fundWithFriendbot(owner));
     log(`Opened ${treasury.id}`);
     return treasury;
   })();
@@ -141,6 +135,7 @@ async function run() {
       const code = { desk: Buffer.from(deskWasm, "hex"), treasury: Buffer.from(treasuryWasm, "hex") };
       const next = new Fund(await connect(), process.env.EKMAN_SEED, code, log);
       await next.start();
+      if (next.printsCash) faucet = new Faucet((owner) => next.cashOf(owner), (to, amount) => next.mint(to, amount));
       fund = next;
       problem = null;
     } catch (err) {
@@ -203,6 +198,15 @@ async function answer(req) {
       throw new Refusal(400, "The owner has to be a Stellar account address.");
     }
     return [201, await open(owner, await visitorOf(req))];
+  }
+  if (path === "usdc") {
+    if (!faucet) throw new Refusal(404, "There is no test USDC on this network.");
+    if (req.method === "GET" && id) return [200, faucet.status(id)];
+    if (req.method === "POST" && !id) {
+      const { owner } = (await readBody(req)) ?? {};
+      if (typeof owner !== "string" || !fund.treasuryOf(owner)) throw new Refusal(403, "Open a treasury first.");
+      return [201, await faucet.give(owner, await visitorOf(req))];
+    }
   }
   if (path === "openings" && req.method === "GET" && id) {
     return [200, { step: fund.treasuryOf(id) ? "done" : (steps.get(id) ?? null) }];

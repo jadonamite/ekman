@@ -24,6 +24,9 @@ export const WASM_DIR = path.join(
 /** One unit of cash or shares: both assets have 7 decimals. */
 export const UNIT = 10_000_000n;
 
+/** The dollar that treasuries hold. Without an issuer here, the fund issues a test one itself. */
+export const CASH = { code: "USDC", issuer: process.env.EKMAN_CASH_ISSUER || null };
+
 /** Fund days of five minutes, cut-off three minutes in, settled next day. */
 export const CALENDAR = {
   day_secs: 300n,

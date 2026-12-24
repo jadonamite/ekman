@@ -3,6 +3,7 @@ import fs from "node:fs";
 import {
   Account,
   Address,
+  Contract,
   Operation,
   Transaction,
   TransactionBuilder,
@@ -237,7 +238,7 @@ async function sendAndWait(server, tx, maxTime) {
     }
     await sleep(1500);
   }
-  throw new Error(`No answer about transaction ${hash}; it may or may not be on chain`);
+  throw Object.assign(new Error(`No answer about transaction ${hash}; it may or may not be on chain`), { hash });
 }
 
 /**
@@ -328,7 +329,7 @@ export async function uploadWasm(server, signer, wasmPath) {
   return { hash, wasmHash };
 }
 
-export async function deployContract(server, signer, wasmHash, constructorArgs = []) {
+export async function deployContract(server, signer, wasmHash, constructorArgs = [], salt = crypto.randomBytes(32)) {
   const { hash, returnValue } = await submit(
     server,
     signer,
@@ -336,10 +337,15 @@ export async function deployContract(server, signer, wasmHash, constructorArgs =
       address: Address.fromString(signer.publicKey()),
       wasmHash,
       constructorArgs,
-      salt: crypto.randomBytes(32),
+      salt,
     }),
   );
   return { hash, contractId: String(returnValue) };
+}
+
+export async function hasContract(server, id) {
+  const { entries } = await withRetry(() => server.getLedgerEntries(new Contract(id).getFootprint()));
+  return entries.length > 0;
 }
 
 /** Deploys the Stellar Asset Contract of a classic asset. */

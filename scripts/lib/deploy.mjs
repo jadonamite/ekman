@@ -7,7 +7,7 @@ import {
   Operation,
   nativeToScVal,
 } from "@stellar/stellar-sdk";
-import { CALENDAR, PASSPHRASE, RPC_URL, UNIT, WASM_DIR } from "./config.mjs";
+import { CALENDAR, CASH, PASSPHRASE, RPC_URL, UNIT, WASM_DIR } from "./config.mjs";
 import { writeDeployment } from "./deployment.mjs";
 import { fundWithFriendbot, newKeys, saveKeys } from "./keys.mjs";
 import {
@@ -21,9 +21,8 @@ import {
   uploadWasm,
 } from "./tx.mjs";
 
-export const CASH_CODE = "USDC";
 export const SHARE_CODE = "EKFUND";
-export const TREASURY_CASH = 250_000n * UNIT;
+const TREASURY_CASH = 250_000n * UNIT;
 /** Covers the growth in NAV when shares are redeemed. */
 const DESK_CASH = 25_000n * UNIT;
 const POLICY = {
@@ -105,7 +104,7 @@ export async function deployAll(server, name) {
   const keys = newKeys(ROLES);
   for (const role of ROLES) await fundWithFriendbot(keys[role].publicKey());
   const id = (role) => keys[role].publicKey();
-  const cashAsset = new Asset(CASH_CODE, id("cashIssuer"));
+  const cashAsset = new Asset(CASH.code, id("cashIssuer"));
   const shareAsset = new Asset(SHARE_CODE, id("shareIssuer"));
 
   console.log("Deploying");
@@ -233,7 +232,7 @@ export async function deployAll(server, name) {
     desk: desk.contractId,
     cash: cash.contractId,
     share: share.contractId,
-    cashCode: CASH_CODE,
+    cashCode: CASH.code,
     shareCode: SHARE_CODE,
     shareIssuer: id("shareIssuer"),
     owner: id("owner"),

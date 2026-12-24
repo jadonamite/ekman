@@ -24,12 +24,14 @@ import {
 import { flowAhead, flowSoFar } from "@/lib/flow";
 import type { HistoryEntry, Order, Overview, Panel, Payout, TreasurySnapshot } from "@/lib/types";
 import { Failure } from "@/lib/failure";
-import { act, useOwner, type Stage } from "@/lib/owner";
+import { NETWORK } from "@/lib/network";
+import { act, getTestCash, readWallet, useOwner, type Stage } from "@/lib/owner";
 import { AddPayoutForm } from "./add-payout";
 import { CashCard } from "./cards/cash";
 import { CutoffCard } from "./cards/cutoff";
 import { PayoutsCard } from "./cards/payouts";
 import { PilesCard } from "./cards/piles";
+import { DepositForm } from "./deposit";
 import { Eyebrow, ExternalLink, Ledger, Message, PanelBody, Section } from "./parts";
 import { ActionDialog, type ActionText, type Progress } from "./opening/action-dialog";
 import { useZone } from "./use-zone";
@@ -70,7 +72,9 @@ export function TreasuryDashboard({ initial, scenario, base }: { initial: Treasu
   const [pending, setPending] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [adding, setAdding] = useState(false);
-  const [withdrawing, setWithdrawing] = useState(false);
+  /** The money form that is open, if any. */
+  const [form, setForm] = useState<"deposit" | "withdraw" | null>(null);
+  const [wallet, setWallet] = useState<string | null | undefined>(undefined);
   const saved = useOwner();
   const [job, setJob] = useState<Job | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -87,6 +91,7 @@ export function TreasuryDashboard({ initial, scenario, base }: { initial: Treasu
     shownPage.current = onBalance;
     scrollTo(0, 0);
     setNotice(null);
+    setForm(null);
   }, [onBalance]);
 
   const sample = snap.source === "fixture";
@@ -95,8 +100,11 @@ export function TreasuryDashboard({ initial, scenario, base }: { initial: Treasu
   const now = snap.fetchedAt;
   const overview = snap.overview.status === "ready" ? snap.overview.data : null;
 
+  const ownerAddress = owner?.address ?? null;
   const refresh = useCallback(async () => {
     setRefreshing(true);
+    // An unanswered read keeps the last balance on screen.
+    if (ownerAddress) void readWallet(ownerAddress).then((cash) => cash !== undefined && setWallet(cash));
     try {
       const query = initial.owner ? `?id=${initial.treasury}` : scenario ? `?scenario=${encodeURIComponent(scenario)}` : "";
       const res = await fetch(`/api/treasury${query}`, { cache: "no-store" });
@@ -111,7 +119,11 @@ export function TreasuryDashboard({ initial, scenario, base }: { initial: Treasu
     } finally {
       setRefreshing(false);
     }
-  }, [scenario, initial.owner, initial.treasury]);
+  }, [scenario, initial.owner, initial.treasury, ownerAddress]);
+
+  useEffect(() => {
+    if (ownerAddress) void readWallet(ownerAddress).then((cash) => cash !== undefined && setWallet(cash));
+  }, [ownerAddress]);
 
   useEffect(() => {
     if (!live) return;
@@ -135,18 +147,18 @@ export function TreasuryDashboard({ initial, scenario, base }: { initial: Treasu
     const at = () => Math.floor(Date.now() / 1000);
     try {
       if (look) tell("checking");
-      const hash = look ? String(await look()) : await act(owner, next.path, next.body, tell);
+      const hash = look ? String(await look()) : next.path === "test-usdc" ? await getTestCash(owner, tell) : await act(owner, next.path, next.body, tell);
       setJob(next);
       setProgress({ state: "done", hash, at: at() });
       setPopup(true);
       if (next.name === "add") setAdding(false);
-      if (next.name === "withdraw") setWithdrawing(false);
+      if (next.name === "withdraw" || next.name === "deposit") setForm(null);
       void refresh();
       return null;
     } catch (err) {
       if (!(err instanceof Failure)) console.error("[action]", err);
       const failure = err instanceof Failure ? err : new Failure("site");
-      const inForm = next.name === "add" || next.name === "withdraw";
+      const inForm = next.name === "add" || next.name === "withdraw" || next.name === "deposit";
       if (failure.why === "refused" && inForm) {
         setPopup(false);
         return failure.message;
@@ -198,6 +210,23 @@ export function TreasuryDashboard({ initial, scenario, base }: { initial: Treasu
     if (error) setNotice({ text: error });
   }
 
+  const plan = overview?.plan;
+  const empty = plan !== undefined && [plan.cash, plan.shares, plan.pendingCashIn, plan.pendingSubscriptions].every((n) => BigInt(n) === 0n);
+  const canMove = owner !== null && overview !== null;
+  const noCash = wallet === null || wallet === "0";
+  const getCash = (first: boolean) =>
+    canMove && NETWORK.testCash !== null && noCash ? (
+      <PillButton variant={first ? undefined : "ghost"} chip={first} onClick={() => run("test-usdc", "test-usdc")} disabled={pending !== null}>
+        {pending === "test-usdc" ? "Getting test USDC" : "Get test USDC"}
+      </PillButton>
+    ) : null;
+  const addMoney = (first: boolean) =>
+    canMove && form !== "deposit" ? (
+      <PillButton variant={first ? undefined : "ghost"} chip={first} onClick={() => setForm("deposit")} disabled={pending !== null}>
+        Add money
+      </PillButton>
+    ) : null;
+
   const soFar = useMemo(
     () => (overview && snap.history.status === "ready" ? flowSoFar(snap.history.data, overview, now) : null),
     [now, overview, snap.history]
@@ -237,16 +266,19 @@ export function TreasuryDashboard({ initial, scenario, base }: { initial: Treasu
             <div className="space-y-8">
               {onBalance ? (
                 <Balance snap={snap} overview={overview}>
-                  {owner && overview && !overview.paused && !withdrawing && (
-                    <PillButton onClick={() => setWithdrawing(true)} disabled={pending !== null}>
+                  {addMoney(true)}
+                  {canMove && !empty && !overview.paused && form !== "withdraw" && (
+                    <PillButton variant="ghost" chip={false} onClick={() => setForm("withdraw")} disabled={pending !== null}>
                       Withdraw
                     </PillButton>
                   )}
                   <ReadAt snap={snap} stale={stale} zone={zone} />
                 </Balance>
               ) : (
-                <NextMove sample={sample} zone={zone} snap={snap} overview={overview}>
-                  {canAct && overview && !overview.paused && (
+                <NextMove sample={sample} zone={zone} snap={snap} overview={overview} empty={empty ? (owner ? "yours" : "theirs") : null}>
+                  {empty && form !== "deposit" && getCash(true)}
+                  {empty && addMoney(!noCash)}
+                  {canAct && overview && !overview.paused && !(empty && owner) && (
                     <PillButton onClick={() => run("sweep", "sweep")} disabled={pending !== null}>
                       {pending === "sweep" ? "Sweeping" : "Sweep now"}
                     </PillButton>
@@ -255,15 +287,27 @@ export function TreasuryDashboard({ initial, scenario, base }: { initial: Treasu
                 </NextMove>
               )}
 
-              {onBalance && withdrawing && (
+              {form === "deposit" && (onBalance || empty) && (
+                <DepositForm
+                  cashCode={snap.cashCode}
+                  wallet={wallet}
+                  busy={pending === "deposit"}
+                  disabled={pending !== null}
+                  getCash={getCash(false)}
+                  onCancel={() => setForm(null)}
+                  onSubmit={(values) => send("deposit", "deposit", values)}
+                />
+              )}
+
+              {onBalance && form === "withdraw" && (
                 <WithdrawForm
                   cashCode={snap.cashCode}
                   payTo={snap.payees?.[0]?.address ?? ""}
                   busy={pending === "withdraw"}
-                  onCancel={() => setWithdrawing(false)}
+                  onCancel={() => setForm(null)}
                   onSubmit={async (values) => {
                     const error = await send("withdraw", "withdraw", values);
-                    if (error === null) setWithdrawing(false);
+                    if (error === null) setForm(null);
                     return error;
                   }}
                 />
@@ -529,6 +573,24 @@ function actionText(path: string, body: object, snap: TreasurySnapshot): ActionT
       return { done: "Payout cancelled", note: "This payout has been removed from the schedule.", failed: "Payout not cancelled", fields: scheduled };
     case "pay":
       return { done: "Payout sent", note: "The payment has been sent to the payee.", failed: "Payout not sent", fields: scheduled };
+    case "test-usdc": {
+      const amount = `${(NETWORK.testCash ?? 0).toLocaleString("en-US")}.00 ${snap.cashCode}`;
+      return {
+        done: "Test USDC received",
+        note: "It is in your wallet. Add it to your treasury next.",
+        failed: "Test USDC not sent",
+        unchanged: "No test USDC was sent.",
+        fields: [["Amount", amount], ["To", "Your wallet"]],
+      };
+    }
+    case "deposit":
+      return {
+        done: "Money added",
+        note: "It has moved from your wallet to your treasury.",
+        failed: "Money not added",
+        unchanged: "The money is still in your wallet.",
+        fields: [["Amount", typed()], ["From", "Your wallet"]],
+      };
     case "withdraw":
       return {
         done: "Cash withdrawn",
@@ -553,23 +615,34 @@ function ReadAt({ snap, stale, zone }: { snap: TreasurySnapshot; stale: boolean;
   );
 }
 
+const EMPTY = {
+  yours: {
+    headline: "Your treasury is empty",
+    why: "Add USDC from your wallet. Ekman keeps enough for your payouts and moves the rest into the fund.",
+  },
+  theirs: { headline: "This treasury is empty", why: "Its owner has not added any USDC yet." },
+};
+
 /** What the treasury does next, and why. */
 function NextMove({
   sample,
   zone,
   snap,
   overview,
+  empty,
   children,
 }: {
   sample: boolean;
   zone: string;
   snap: TreasurySnapshot;
   overview: Overview | null;
+  /** Whose empty treasury this is, if it holds nothing. */
+  empty: "yours" | "theirs" | null;
   children: ReactNode;
 }) {
   const orders = snap.openOrders.status === "ready" ? snap.openOrders.data : [];
   const payouts = snap.payouts.status === "ready" ? snap.payouts.data : [];
-  const move = overview ? describeNextMove(overview, snap.fetchedAt, zone, orders, payouts) : null;
+  const move = empty ? EMPTY[empty] : overview ? describeNextMove(overview, snap.fetchedAt, zone, orders, payouts) : null;
   return (
     <div className="space-y-4">
       {sample && <span className="inline-block rounded-full bg-ink px-3 py-1 text-xs font-medium text-plane">Sample data</span>}

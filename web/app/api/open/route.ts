@@ -1,8 +1,7 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { NextResponse } from "next/server";
 import { SERVICE_URL } from "@/lib/hosted";
-import { callService } from "@/lib/service";
-import { testnetAnswers } from "@/lib/testnet";
+import { callService, relay } from "@/lib/service";
 
 export const maxDuration = 60;
 
@@ -11,20 +10,6 @@ const STEP_MS = 6_000;
 
 const isAccount = (owner: unknown): owner is string => typeof owner === "string" && StrKey.isValidEd25519PublicKey(owner);
 const bad = () => NextResponse.json({ error: "The owner has to be a Stellar account address." }, { status: 400 });
-
-/** Passes a request on. `retry` in the answer means the service gave none, so asking again is safe. */
-async function relay(call: Promise<Response>) {
-  try {
-    const res = await call;
-    const answer = await res.json();
-    if (res.status < 500 || (res.status === 503 && !answer.retry)) return NextResponse.json(answer, { status: res.status });
-    const why = (await testnetAnswers()) ? (res.status === 502 ? "rejected" : "service") : "testnet";
-    return NextResponse.json({ ...answer, why }, { status: res.status });
-  } catch (err) {
-    console.error("[open]", err);
-    return NextResponse.json({ error: "Our service on Render is not answering.", why: "service", retry: true }, { status: 503 });
-  }
-}
 
 /** Opens a treasury for `owner`, or joins an opening that is already under way. */
 export async function POST(request: Request) {

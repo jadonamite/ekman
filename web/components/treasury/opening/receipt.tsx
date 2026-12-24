@@ -10,10 +10,6 @@ import { dateTime, shortAddress, txUrl, zoneName } from "@/lib/format";
 import type { Opened, Owner } from "@/lib/owner";
 import { Barcode } from "./barcode";
 
-const AMOUNT = 250_000;
-const COUNT_MS = 900;
-/** The paper is out of the slot by now. */
-const PRINTED_MS = 1_300;
 const COPIED_MS = 1_600;
 const TEAR_MS = 480;
 /** Dragged this far, the strip comes off. */
@@ -72,24 +68,6 @@ function Field({ label, children, right }: { label: string; children: ReactNode;
       <dd className="flex min-h-6 items-center text-sm font-medium tnum">{children}</dd>
     </div>
   );
-}
-
-/** Counts up to the opening balance once the paper is out. */
-function useCount(target: number): number {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    if (still()) return setValue(target);
-    let frame = 0;
-    const start = performance.now() + PRINTED_MS;
-    const tick = (now: number) => {
-      const p = Math.min(1, Math.max(0, (now - start) / COUNT_MS));
-      setValue(Math.round(target * (1 - (1 - p) ** 3)));
-      if (p < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [target]);
-  return value;
 }
 
 function CopyAddress({ address }: { address: string }) {
@@ -222,7 +200,6 @@ function OwnerCard({ owner }: { owner: Owner }) {
 }
 
 export function OpenedReceipt({ opened, onTorn }: { opened: Opened; onTorn: () => void }) {
-  const amount = useCount(AMOUNT);
   return (
     <Paper>
       <div className="receipt-head paper">
@@ -230,7 +207,7 @@ export function OpenedReceipt({ opened, onTorn }: { opened: Opened; onTorn: () =
         <h2 id="receipt-title" className="mt-3 text-xl font-semibold tracking-tight">
           Treasury opened
         </h2>
-        <p className="mt-1 text-sm text-ink-2">You own it on Stellar testnet.</p>
+        <p className="mt-1 text-sm text-ink-2">You own it on Stellar testnet. Add money to put it to work.</p>
       </div>
       <div className="receipt-body paper">
         <dl className="receipt-fields">
@@ -238,11 +215,8 @@ export function OpenedReceipt({ opened, onTorn }: { opened: Opened; onTorn: () =
             <Field label="Treasury">
               <CopyAddress address={opened.treasury} />
             </Field>
-            <Field label="Test USDC" right>
-              <span className="sr-only">{AMOUNT.toLocaleString("en-US")}</span>
-              <span aria-hidden="true" className="ml-auto">
-                {amount.toLocaleString("en-US")}
-              </span>
+            <Field label="Balance" right>
+              0.00 USDC
             </Field>
           </div>
           <Field label="Opened">
