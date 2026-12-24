@@ -63,7 +63,7 @@ export function NavBar({
           />
         </div>
 
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center max-[359px]:justify-start max-[359px]:pl-10">
           <Link
             href="/"
             aria-label="Ekman home"
