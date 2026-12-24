@@ -16,7 +16,7 @@ Vault contracts usually assume that a deposit can be withdrawn at any time. A re
 
 ## What is real and what is a stand-in
 
-Everything runs on Stellar testnet. Real funds only accept approved investors, so this repo includes a **stand-in fund**: a share token with approval, freeze and clawback switched on, and a fund desk contract that sets a daily price, enforces a cut-off and settles orders after a delay. The dollar is a **test dollar** issued by the deploy script. Neither has any value. The contracts have not been audited.
+Everything runs on Stellar testnet. Real funds only accept approved investors, so this repo includes a **stand-in fund**: a share token with approval, freeze and clawback switched on, and a fund desk contract that sets a daily price, enforces a cut-off and settles orders after a delay. The dollar is a **test dollar** issued by the deploy script. Neither has any value.
 
 The treasury talks to the desk through [one interface](contracts/interfaces/src/lib.rs). Connecting a real fund means writing an adapter for that fund behind the same interface, and getting the treasury's address approved by the issuer.
 
