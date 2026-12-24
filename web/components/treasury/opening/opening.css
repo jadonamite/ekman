@@ -35,45 +35,114 @@
 .receipt-paper {
   --surface-raised: var(--tile-bone);
   background: none;
-  filter: drop-shadow(0 12px 16px rgb(0 0 0 / 0.4));
+  /* A tight contact shadow, a mid one and a wide soft one, so the sheet hangs off the panel. */
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5)) drop-shadow(0 8px 8px rgb(0 0 0 / 0.35)) drop-shadow(0 24px 32px rgb(0 0 0 / 0.55));
   transform: rotateX(var(--lean-x, 0deg)) rotateY(var(--lean-y, 0deg));
   transform-origin: 50% 0;
   transition: transform 200ms ease-out;
   animation: receipt-feed 1250ms linear both;
 }
 
-.receipt-body {
-  --notch: 144px;
-  position: relative;
+/* Paper stock: a warm sheet with visible fibres and a light edge. */
+.paper {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75 .55' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .28 0 0 0 0 .2 0 0 0 .4 -.16'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --sides: linear-gradient(90deg, rgb(60 50 30 / 0.12), transparent 5%, rgb(255 255 255 / 0.5) 30%, transparent 62%, rgb(60 50 30 / 0.04) 94%, rgb(60 50 30 / 0.16));
+  background: var(--shade, linear-gradient(transparent, transparent)), var(--sides), var(--grain), #fdfcf8;
+}
+
+.receipt-head {
+  /* The slot's shadow falls on the top of the sheet, and the fold darkens the bottom. */
+  --shade: linear-gradient(rgb(30 25 15 / 0.42), rgb(30 25 15 / 0.1) 12px, transparent 40px, transparent calc(100% - 16px), rgb(60 50 30 / 0.1));
   padding: 24px 24px 16px;
   text-align: center;
-  background: #ffffff;
   -webkit-mask:
-    radial-gradient(circle 8px at 0 var(--notch), #0000 97%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle 8px at 100% var(--notch), #0000 97%, #000) right / 51% 100% no-repeat;
+    radial-gradient(circle 8px at 0 100%, #0000 95%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 8px at 100% 100%, #0000 95%, #000) right / 51% 100% no-repeat;
   mask:
-    radial-gradient(circle 8px at 0 var(--notch), #0000 97%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle 8px at 100% var(--notch), #0000 97%, #000) right / 51% 100% no-repeat;
+    radial-gradient(circle 8px at 0 100%, #0000 95%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 8px at 100% 100%, #0000 95%, #000) right / 51% 100% no-repeat;
+}
+
+.receipt-body {
+  --shade: linear-gradient(rgb(255 255 255 / 0.9), transparent 12px, transparent calc(100% - 16px), rgb(60 50 30 / 0.1));
+  position: relative;
+  padding: 16px 24px;
+  -webkit-mask:
+    radial-gradient(circle 8px at 0 0, #0000 95%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 8px at 100% 0, #0000 95%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 8px at 0 0, #0000 95%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 8px at 100% 0, #0000 95%, #000) right / 51% 100% no-repeat;
+}
+
+.receipt-body::before {
+  content: "";
+  position: absolute;
+  inset: 0 16px auto;
+  border-top: 1px dashed #b9b4a6;
 }
 
 .receipt-fields {
   display: grid;
   gap: 8px;
-  margin-top: 16px;
-  padding-top: 16px;
   text-align: left;
-  border-top: 1px dashed var(--edge);
 }
 
-.receipt-stamp {
-  display: inline-grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: var(--tile-radius);
-  background: var(--tile-ink);
-  --ink: #ffffff;
+.receipt-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  text-align: left;
+  border-radius: 12px;
+  background: rgb(60 50 30 / 0.07);
+  box-shadow: inset 0 1px 2px rgb(60 50 30 / 0.14), 0 1px 0 #ffffff;
 }
+
+/* The state of a request, by colour and by shape. */
+.receipt-badge {
+  --tone: var(--good);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  color: #ffffff;
+  animation: receipt-badge 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 1000ms backwards;
+}
+
+.receipt-badge[data-tone="bad"] { --tone: var(--bad); }
+.receipt-badge[data-tone="unsure"] { --tone: var(--unsure); }
+
+.receipt-badge > svg,
+.receipt-badge > b {
+  grid-area: 1 / 1;
+}
+
+.receipt-seal {
+  color: var(--tone);
+  filter: drop-shadow(0 4px 8px color-mix(in srgb, var(--tone) 45%, transparent));
+}
+
+.receipt-mark {
+  position: relative;
+}
+
+.receipt-spark {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: var(--spark);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: receipt-spark 520ms ease-out 1300ms backwards;
+}
+
+.receipt-spark:nth-of-type(1) { left: -12px; top: 4px; }
+.receipt-spark:nth-of-type(2) { right: -8px; top: 0; width: 12px; height: 12px; }
+.receipt-spark:nth-of-type(3) { right: -20px; top: 20px; }
+.receipt-spark:nth-of-type(4) { left: -16px; bottom: 8px; }
 
 .receipt-copy {
   min-height: 24px;
@@ -109,17 +178,14 @@
   transform: none;
 }
 
-.receipt-strip,
-.receipt-body-last {
-  --hole: radial-gradient(circle 6px at 50% 100%, #0000 95%, #000) 50% 0 / 24px 100%;
-}
-
 .receipt-strip {
+  --hole: radial-gradient(circle 6px at 50% 100%, #0000 95%, #000) 50% 0 / 24px 100%;
+  /* The loose end curls up towards the light. */
+  --shade: linear-gradient(rgb(255 255 255 / 0.9), transparent 12px, transparent 45%, rgb(60 50 30 / 0.12) 78%, rgb(255 255 255 / 0.5) 92%, rgb(60 50 30 / 0.12));
   position: relative;
   display: block;
   width: 100%;
   padding: 16px 16px 20px;
-  background: #ffffff;
   color: var(--ink);
   touch-action: none;
   user-select: none;
@@ -134,7 +200,7 @@
   content: "";
   position: absolute;
   inset: 0 16px auto;
-  border-top: 1px dashed var(--edge);
+  border-top: 1px dashed #b9b4a6;
 }
 
 .receipt-strip:active {
@@ -145,10 +211,10 @@
   outline-offset: -4px;
 }
 
-.receipt-body-last {
-  padding-bottom: 32px;
-  -webkit-mask: var(--hole);
-  mask: var(--hole);
+.receipt-strip-still,
+.receipt-strip-still:active {
+  cursor: default;
+  touch-action: auto;
 }
 
 .receipt-bars {
@@ -189,6 +255,7 @@
 @media (max-width: 359px) {
   .receipt-printer,
   .receipt-feed { padding-inline: 16px; }
+  .receipt-head,
   .receipt-body { padding-inline: 16px; }
 }
 
@@ -222,4 +289,12 @@
   0% { opacity: 0; transform: translateX(-48px); }
   15%, 85% { opacity: 1; }
   100% { opacity: 0; transform: translateX(264px); }
+}
+
+@keyframes receipt-badge {
+  from { opacity: 0; transform: scale(0.4); }
+}
+
+@keyframes receipt-spark {
+  from { opacity: 0; transform: scale(0) rotate(-45deg); }
 }

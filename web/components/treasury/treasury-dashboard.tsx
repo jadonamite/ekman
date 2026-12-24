@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FlowDots } from "@/components/dots/flow-dots";
 import { PillButton, PillLink } from "@/components/kit/PillButton";
 import { SelectMenu } from "@/components/kit/SelectMenu";
-import { AppHeader } from "@/components/site/app-header";
+import { AppHeader, balancePath } from "@/components/site/app-header";
+import { Address } from "@/components/site/wallet-bar";
 import {
   HISTORY_TEXT,
   addressUrl,
@@ -56,7 +58,12 @@ interface Notice {
   hash?: string;
 }
 
-export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnapshot; scenario: string | null }) {
+/**
+ * A treasury on two pages that share one live copy of it. The dashboard at `base` says what happens
+ * next; the page under it holds the balance, orders and history.
+ */
+export function TreasuryDashboard({ initial, scenario, base }: { initial: TreasurySnapshot; scenario: string | null; base: string }) {
+  const onBalance = usePathname() === balancePath(base);
   const [snap, setSnap] = useState(initial);
   const [refreshing, setRefreshing] = useState(false);
   const [stale, setStale] = useState(false);
@@ -73,6 +80,14 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
   const canAct = snap.actionsEnabled || owner !== null;
   const [picked, setPicked] = useState<string | null>(null);
   const [allHistory, setAllHistory] = useState(false);
+
+  const shownPage = useRef(onBalance);
+  useEffect(() => {
+    if (shownPage.current === onBalance) return;
+    shownPage.current = onBalance;
+    scrollTo(0, 0);
+    setNotice(null);
+  }, [onBalance]);
 
   const sample = snap.source === "fixture";
   const live = snap.source === "local" || snap.source === "testnet";
@@ -211,7 +226,7 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
 
   return (
     <div className="flex flex-1 flex-col">
-      <AppHeader address={saved?.address ?? null} treasury={saved?.treasury ?? null} />
+      <AppHeader address={saved?.address ?? null} base={base} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-12 px-4 py-8 sm:px-6 sm:py-12">
         {snap.source === "none" ? (
@@ -220,29 +235,27 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
           <>
             {snap.source === "testnet" && !snap.owner && <ExampleNote hasOwn={saved !== null} />}
             <div className="space-y-8">
-              <Head
-                sample={sample}
-                zone={zone}
-                snap={snap}
-                overview={overview}
-                stale={stale}
-                action={
-                  canAct && overview && !overview.paused ? (
-                    <div className="flex flex-wrap gap-3">
-                      <PillButton onClick={() => run("sweep", "sweep")} disabled={pending !== null}>
-                        {pending === "sweep" ? "Sweeping" : "Sweep now"}
-                      </PillButton>
-                      {owner && !withdrawing && (
-                        <PillButton variant="ghost" chip={false} onClick={() => setWithdrawing(true)} disabled={pending !== null}>
-                          Withdraw
-                        </PillButton>
-                      )}
-                    </div>
-                  ) : null
-                }
-              />
+              {onBalance ? (
+                <Balance snap={snap} overview={overview}>
+                  {owner && overview && !overview.paused && !withdrawing && (
+                    <PillButton onClick={() => setWithdrawing(true)} disabled={pending !== null}>
+                      Withdraw
+                    </PillButton>
+                  )}
+                  <ReadAt snap={snap} stale={stale} zone={zone} />
+                </Balance>
+              ) : (
+                <NextMove sample={sample} zone={zone} snap={snap} overview={overview}>
+                  {canAct && overview && !overview.paused && (
+                    <PillButton onClick={() => run("sweep", "sweep")} disabled={pending !== null}>
+                      {pending === "sweep" ? "Sweeping" : "Sweep now"}
+                    </PillButton>
+                  )}
+                  <ReadAt snap={snap} stale={stale} zone={zone} />
+                </NextMove>
+              )}
 
-              {withdrawing && (
+              {onBalance && withdrawing && (
                 <WithdrawForm
                   cashCode={snap.cashCode}
                   payTo={snap.payees?.[0]?.address ?? ""}
@@ -268,169 +281,184 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
 
               {overview && <States overview={overview} snap={snap} zone={zone} />}
 
-              <PanelBody panel={figuresPanel} busy={refreshing} onRetry={refresh} skeleton="h-[720px]">
-                {() =>
-                  overview && snap.payouts.status === "ready" ? (
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                      <CashCard overview={overview} code={snap.cashCode} />
-                      <PilesCard overview={overview} code={snap.cashCode} />
-                      <CutoffCard overview={overview} read={now} zone={zone} />
-                      <PayoutsCard
-                        overview={overview}
-                        soFar={soFar}
-                        payouts={snap.payouts.data}
-                        read={now}
-                        zone={zone}
-                        code={snap.cashCode}
-                      />
-                      <div className="grid md:col-span-2">
-                        <PanelBody panel={flowPanel} busy={refreshing} onRetry={refresh} skeleton="h-[360px]">
-                          {() =>
-                            flow ? (
-                              <FlowDots
-                                flow={flow}
-                                zone={zone}
-                                title="Cash and fund"
-                                sub={
-                                  view === "past"
-                                    ? `Paid out ${total.toLocaleString("en-US")}. Shares at today's price`
-                                    : overview.paused
-                                      ? "Paused. This is what happens if it resumes now"
-                                      : `Projected, with ${total.toLocaleString("en-US")} to pay out`
-                                }
-                                aside={
-                                  <div className="w-56">
-                                    <SelectMenu value={view} onChange={setPicked} options={VIEWS} label="Period to show" />
-                                  </div>
-                                }
-                              />
-                            ) : (
-                              <Message title="Nothing has moved yet">The graph starts with the first sweep or payout.</Message>
-                            )
-                          }
-                        </PanelBody>
+              {onBalance ? (
+                snap.overview.status === "error" && (
+                  <PanelBody panel={snap.overview} busy={refreshing} onRetry={refresh}>
+                    {() => null}
+                  </PanelBody>
+                )
+              ) : (
+                <PanelBody panel={figuresPanel} busy={refreshing} onRetry={refresh} skeleton="h-[720px]">
+                  {() =>
+                    overview && snap.payouts.status === "ready" ? (
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                        <CashCard overview={overview} code={snap.cashCode} />
+                        <PilesCard overview={overview} code={snap.cashCode} />
+                        <CutoffCard overview={overview} read={now} zone={zone} />
+                        <PayoutsCard
+                          overview={overview}
+                          soFar={soFar}
+                          payouts={snap.payouts.data}
+                          read={now}
+                          zone={zone}
+                          code={snap.cashCode}
+                        />
+                        <div className="grid md:col-span-2">
+                          <PanelBody panel={flowPanel} busy={refreshing} onRetry={refresh} skeleton="h-[360px]">
+                            {() =>
+                              flow ? (
+                                <FlowDots
+                                  flow={flow}
+                                  zone={zone}
+                                  title="Cash and fund"
+                                  sub={
+                                    view === "past"
+                                      ? `Paid out ${total.toLocaleString("en-US")}. Shares at today's price`
+                                      : overview.paused
+                                        ? "Paused. This is what happens if it resumes now"
+                                        : `Projected, with ${total.toLocaleString("en-US")} to pay out`
+                                  }
+                                  aside={
+                                    <div className="w-56">
+                                      <SelectMenu value={view} onChange={setPicked} options={VIEWS} label="Period to show" />
+                                    </div>
+                                  }
+                                />
+                              ) : (
+                                <Message title="Nothing has moved yet">The graph will start when the first sweep or payout takes place.</Message>
+                              )
+                            }
+                          </PanelBody>
+                        </div>
                       </div>
-                    </div>
-                  ) : null
-                }
-              </PanelBody>
+                    ) : null
+                  }
+                </PanelBody>
+              )}
             </div>
 
-            <Section
-              title="Upcoming payouts"
-              aside={
-                canAct && !adding ? (
-                  <PillButton variant="ghost" chip={false} onClick={() => setAdding(true)} disabled={pending !== null}>
-                    Add payout
-                  </PillButton>
-                ) : null
-              }
-            >
-              {adding && (
-                <AddPayoutForm
-                  cashCode={snap.cashCode}
-                  payees={snap.payees}
-                  minutes={owner ? 12 : 20}
-                  busy={pending === "add"}
-                  onCancel={() => setAdding(false)}
-                  onSubmit={async (values) => {
-                    const error = await send("add", "add-payout", values);
-                    if (error === null) setAdding(false);
-                    return error;
-                  }}
-                />
-              )}
-              <PanelBody panel={snap.payouts} busy={refreshing} onRetry={refresh}>
-                {(payouts) =>
-                  payouts.length === 0 ? (
-                    <Message title="No payouts scheduled">
-                      {owner
-                        ? "Add your first one. Ekman keeps that cash ready and pays it on time."
-                        : "Payouts the owner adds appear here with their payee, amount and due time."}
-                    </Message>
-                  ) : (
-                    <Payouts
-                      payouts={payouts}
-                      now={now}
-                      zone={zone}
-                      sample={sample}
-                      shortId={overview?.plan.shortPayout ?? null}
-                      pay={
-                        canAct && !overview?.paused
-                          ? (p) => (
-                              <PillButton
-                                chip={false}
-                                disabled={pending !== null}
-                                onClick={() => run(`pay-${p.id}`, "pay", { id: p.id })}
-                              >
-                                {pending === `pay-${p.id}` ? "Paying" : "Pay"}
-                              </PillButton>
-                            )
-                          : null
-                      }
-                      cancel={
-                        owner
-                          ? (p) => (
-                              <PillButton
-                                variant="ghost"
-                                chip={false}
-                                disabled={pending !== null}
-                                onClick={() => run(`cancel-${p.id}`, "cancel", { id: p.id })}
-                              >
-                                {pending === `cancel-${p.id}` ? "Cancelling" : "Cancel"}
-                              </PillButton>
-                            )
-                          : null
-                      }
-                    />
-                  )
+            {!onBalance && (
+              <Section
+                title="Upcoming payouts"
+                aside={
+                  canAct && !adding ? (
+                    <PillButton variant="ghost" chip={false} onClick={() => setAdding(true)} disabled={pending !== null}>
+                      Add payout
+                    </PillButton>
+                  ) : null
                 }
-              </PanelBody>
-            </Section>
+              >
+                {adding && (
+                  <AddPayoutForm
+                    cashCode={snap.cashCode}
+                    payees={snap.payees}
+                    minutes={owner ? 12 : 20}
+                    busy={pending === "add"}
+                    onCancel={() => setAdding(false)}
+                    onSubmit={async (values) => {
+                      const error = await send("add", "add-payout", values);
+                      if (error === null) setAdding(false);
+                      return error;
+                    }}
+                  />
+                )}
+                <PanelBody panel={snap.payouts} busy={refreshing} onRetry={refresh}>
+                  {(payouts) =>
+                    payouts.length === 0 ? (
+                      <Message title="No payouts scheduled yet">
+                        {owner
+                          ? "Add your first payout and Ekman will include it in its treasury plan."
+                          : "Payouts the owner adds appear here with their payee, amount and due time."}
+                      </Message>
+                    ) : (
+                      <Payouts
+                        payouts={payouts}
+                        now={now}
+                        zone={zone}
+                        sample={sample}
+                        shortId={overview?.plan.shortPayout ?? null}
+                        pay={
+                          canAct && !overview?.paused
+                            ? (p) => (
+                                <PillButton
+                                  chip={false}
+                                  disabled={pending !== null}
+                                  onClick={() => run(`pay-${p.id}`, "pay", { id: p.id })}
+                                >
+                                  {pending === `pay-${p.id}` ? "Paying" : "Pay"}
+                                </PillButton>
+                              )
+                            : null
+                        }
+                        cancel={
+                          owner
+                            ? (p) => (
+                                <PillButton
+                                  variant="ghost"
+                                  chip={false}
+                                  disabled={pending !== null}
+                                  onClick={() => run(`cancel-${p.id}`, "cancel", { id: p.id })}
+                                >
+                                  {pending === `cancel-${p.id}` ? "Cancelling" : "Cancel"}
+                                </PillButton>
+                              )
+                            : null
+                        }
+                      />
+                    )
+                  }
+                </PanelBody>
+              </Section>
+            )}
 
-            <Section title="Open orders">
-              <PanelBody panel={snap.openOrders} busy={refreshing} onRetry={refresh}>
-                {(orders) =>
-                  orders.length === 0 ? (
-                    <Message title="No open orders">
-                      An order appears here when a sweep moves cash in or out of the fund, and leaves once it settles.
-                    </Message>
-                  ) : (
-                    <Orders orders={orders} now={now} zone={zone} cashCode={snap.cashCode} shareCode={snap.shareCode} />
-                  )
-                }
-              </PanelBody>
-            </Section>
+            {onBalance && (
+              <>
+                <Section title="Open orders">
+                  <PanelBody panel={snap.openOrders} busy={refreshing} onRetry={refresh}>
+                    {(orders) =>
+                      orders.length === 0 ? (
+                        <Message title="No open orders">
+                          An order appears here when a sweep moves cash into or out of the fund. It remains here until settlement is
+                          complete.
+                        </Message>
+                      ) : (
+                        <Orders orders={orders} now={now} zone={zone} cashCode={snap.cashCode} shareCode={snap.shareCode} />
+                      )
+                    }
+                  </PanelBody>
+                </Section>
 
-            <Section
-              title="History"
-              aside={
-                snap.history.status === "ready" && snap.history.data.length > HISTORY_SHOWN ? (
-                  <PillButton variant="ghost" chip={false} onClick={() => setAllHistory((v) => !v)}>
-                    {allHistory ? "Show fewer" : `Show all ${snap.history.data.length}`}
-                  </PillButton>
-                ) : null
-              }
-            >
-              <PanelBody panel={snap.history} busy={refreshing} onRetry={refresh}>
-                {(entries) =>
-                  entries.length === 0 ? (
-                    <Message title="Nothing has happened yet">
-                      Sweeps, settlements and payouts are listed here as the contract records them.
-                    </Message>
-                  ) : (
-                    <History
-                      entries={allHistory ? entries : entries.slice(0, HISTORY_SHOWN)}
-                      now={now}
-                      zone={zone}
-                      treasury={snap.treasury}
-                      cashCode={snap.cashCode}
-                      shareCode={snap.shareCode}
-                    />
-                  )
-                }
-              </PanelBody>
-            </Section>
+                <Section
+                  title="History"
+                  aside={
+                    snap.history.status === "ready" && snap.history.data.length > HISTORY_SHOWN ? (
+                      <PillButton variant="ghost" chip={false} onClick={() => setAllHistory((v) => !v)}>
+                        {allHistory ? "Show fewer" : `Show all ${snap.history.data.length}`}
+                      </PillButton>
+                    ) : null
+                  }
+                >
+                  <PanelBody panel={snap.history} busy={refreshing} onRetry={refresh}>
+                    {(entries) =>
+                      entries.length === 0 ? (
+                        <Message title="Nothing has happened yet">
+                          Sweeps, settlements and payouts will appear here as the treasury contract records them.
+                        </Message>
+                      ) : (
+                        <History
+                          entries={allHistory ? entries : entries.slice(0, HISTORY_SHOWN)}
+                          now={now}
+                          zone={zone}
+                          treasury={snap.treasury}
+                          cashCode={snap.cashCode}
+                          shareCode={snap.shareCode}
+                        />
+                      )
+                    }
+                  </PanelBody>
+                </Section>
+              </>
+            )}
           </>
         )}
       </main>
@@ -438,6 +466,7 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
         <ActionDialog
           progress={progress}
           text={job.text}
+          owner={owner}
           shown={popup}
           onClose={() => setPopup(false)}
           onRetry={() => again()}
@@ -455,7 +484,7 @@ function ExampleNote({ hasOwn }: { hasOwn: boolean }) {
       <div className="max-w-xl">
         <h2 className="text-xl font-semibold tracking-tight">This is an example</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
-          It shows a treasury from a test run on 23 December 2026. Yours starts with no payouts, and only you control it.
+          It shows a treasury from a test run on 23 December 2026. Yours starts with no scheduled payouts, and only you control it.
         </p>
       </div>
       <PillLink href="/treasury">{hasOwn ? "Go to your treasury" : "Open your own"}</PillLink>
@@ -497,54 +526,103 @@ function actionText(path: string, body: object, snap: TreasurySnapshot): ActionT
         ],
       };
     case "cancel":
-      return { done: "Payout cancelled", note: "It is off the schedule.", failed: "Payout not cancelled", fields: scheduled };
+      return { done: "Payout cancelled", note: "This payout has been removed from the schedule.", failed: "Payout not cancelled", fields: scheduled };
     case "pay":
-      return { done: "Payout sent", note: "The payee has the money.", failed: "Payout not sent", fields: scheduled };
+      return { done: "Payout sent", note: "The payment has been sent to the payee.", failed: "Payout not sent", fields: scheduled };
     case "withdraw":
       return {
         done: "Cash withdrawn",
-        note: "It has left the treasury.",
+        note: "The cash has been withdrawn from the treasury.",
         failed: "Cash not withdrawn",
         fields: [["Amount", typed()], ["To", who(String(values.to))]],
       };
     default:
-      return { done: "Sweep done", note: "Ekman checked your plan and placed any order it needs.", failed: "Sweep not done", fields: [] };
+      return { done: "Sweep done", note: "Ekman checked the treasury's payout schedule and placed any orders needed.", failed: "Sweep not done", fields: [] };
   }
 }
 
-function Head({
+const H1 = "max-w-4xl text-[clamp(1.75rem,4vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.03em]";
+const HEAD_ROW = "flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-ink-3";
+
+function ReadAt({ snap, stale, zone }: { snap: TreasurySnapshot; stale: boolean; zone: string }) {
+  const now = snap.fetchedAt;
+  return (
+    <span aria-live="polite">
+      {stale ? "Could not refresh. Showing" : "Read at"} {timeFrom(now, now, zone)} {zoneName(now, zone)}
+    </span>
+  );
+}
+
+/** What the treasury does next, and why. */
+function NextMove({
   sample,
   zone,
   snap,
   overview,
-  stale,
-  action,
+  children,
 }: {
   sample: boolean;
   zone: string;
   snap: TreasurySnapshot;
   overview: Overview | null;
-  stale: boolean;
-  action: ReactNode;
+  children: ReactNode;
 }) {
-  const now = snap.fetchedAt;
   const orders = snap.openOrders.status === "ready" ? snap.openOrders.data : [];
   const payouts = snap.payouts.status === "ready" ? snap.payouts.data : [];
-  const move = overview ? describeNextMove(overview, now, zone, orders, payouts) : null;
+  const move = overview ? describeNextMove(overview, snap.fetchedAt, zone, orders, payouts) : null;
   return (
     <div className="space-y-4">
       {sample && <span className="inline-block rounded-full bg-ink px-3 py-1 text-xs font-medium text-plane">Sample data</span>}
-      <h1 className="max-w-4xl text-[clamp(1.75rem,4vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.03em]">
-        {move?.headline ?? "Treasury"}
-      </h1>
+      <h1 className={H1}>{move?.headline ?? "Dashboard"}</h1>
       {move && <p className="max-w-prose text-base leading-relaxed text-ink-2">{move.why}</p>}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-ink-3">
-        {action}
-        <span aria-live="polite">
-          {stale ? "Could not refresh. Showing" : "Read at"} {timeFrom(now, now, zone)} {zoneName(now, zone)}
-        </span>
-        {snap.treasury && <ExternalLink href={contractUrl(snap.treasury)}>Treasury contract</ExternalLink>}
-      </div>
+      <div className={HEAD_ROW}>{children}</div>
+    </div>
+  );
+}
+
+/** Everything the treasury holds, and where to find it on the network. */
+function Balance({ snap, overview, children }: { snap: TreasurySnapshot; overview: Overview | null; children: ReactNode }) {
+  const plan = overview?.plan;
+  const moving = plan ? BigInt(plan.pendingCashIn) + BigInt(plan.pendingSubscriptions) : 0n;
+  const parts: [string, bigint][] = plan
+    ? [
+        ["Cash", BigInt(plan.cash)],
+        [plan.frozen ? "Frozen" : "Fund", BigInt(plan.shareValue)],
+        ["Moving", moving],
+      ]
+    : [];
+  const total = parts.reduce((sum, [, value]) => sum + value, 0n);
+  return (
+    <div className="space-y-4">
+      <h1 className={`${H1} tnum`}>
+        {plan ? (
+          <>
+            <span className="sr-only">Treasury balance: </span>
+            {formatUnits(total)} {snap.cashCode}
+          </>
+        ) : (
+          "Treasury"
+        )}
+      </h1>
+      {plan && (
+        <p className="flex flex-wrap gap-x-6 gap-y-1 text-base leading-relaxed text-ink-2 tnum">
+          {parts.map(([name, value]) => (
+            <span key={name}>
+              {name} {formatUnits(value)}
+            </span>
+          ))}
+        </p>
+      )}
+      <div className={HEAD_ROW}>{children}</div>
+      {snap.treasury && (
+        <div className={HEAD_ROW}>
+          <span className="inline-flex items-center gap-3">
+            Treasury address
+            <Address address={snap.treasury} whose="the treasury" />
+          </span>
+          <ExternalLink href={contractUrl(snap.treasury)}>Treasury contract</ExternalLink>
+        </div>
+      )}
     </div>
   );
 }
@@ -562,17 +640,17 @@ function States({ overview, snap, zone }: { overview: Overview; snap: TreasurySn
       {plan.frozen && (
         <State critical title={heldBefore ? "Fund shares are frozen" : "Waiting for the fund's approval"}>
           {heldBefore
-            ? "The fund has blocked this treasury, so its shares cannot pay for anything. Payouts come from cash until the fund lifts the freeze."
-            : "The fund has not approved this treasury to hold shares. Cash stays put until it does."}
+            ? "The fund has blocked this treasury from using its shares. They cannot cover payouts while the freeze remains in place. Upcoming payouts must be covered with available cash."
+            : "The fund has not approved this treasury to hold its shares yet. Cash will remain in the treasury until approval is granted."}
         </State>
       )}
       {plan.shortPayout !== null && (
         <State critical title={`Payout #${plan.shortPayout} is short by ${formatUnits(plan.shortAmount)}`}>
           {short ? `It is due ${timeFrom(short.due, snap.fetchedAt, zone)}. ` : ""}
-          Add cash to the treasury to cover it.
+          Add cash to the treasury to cover the difference.
         </State>
       )}
-      {paused && <State title="The treasury is paused">No sweeps or payouts go out until the owner resumes it.</State>}
+      {paused && <State title="The treasury is paused">No sweeps or payouts will be processed until the owner resumes it.</State>}
     </>
   );
 }

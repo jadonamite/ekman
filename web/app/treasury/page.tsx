@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Open a treasury",
   description:
-    "Connect Varial and open an Ekman treasury on Stellar testnet. It keeps the cash your next payouts need and moves the rest into the fund.",
+    "Connect Varial and open an Ekman treasury on Stellar testnet. It manages the cash needed for upcoming payouts and moves the excess into a tokenized money-market fund.",
   alternates: { canonical: "/treasury" },
 };
 
@@ -28,7 +28,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
   const picked = typeof scenario === "string" ? scenario : null;
   return (
     <div className="flex min-h-screen flex-col">
-      <TreasuryDashboard initial={await getTreasurySnapshot(picked)} scenario={picked} />
+      <TreasuryDashboard initial={await getTreasurySnapshot(picked)} scenario={picked} base="/treasury" />
       <AppFooter />
     </div>
   );

@@ -41,7 +41,7 @@ export function PilesCard({ overview, code }: { overview: Overview; code: string
   return (
     <DotCard
       title="Where the money is"
-      sub={`1 dot is ${money(per)} ${code}`}
+      sub={`1 dot represents ${money(per)} ${code}`}
       left="Total"
       right={`${money(amounts.reduce((a, b) => a + b, 0))} ${code}`}
     >

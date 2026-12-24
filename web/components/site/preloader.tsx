@@ -19,7 +19,7 @@ export function Preloader() {
   return (
     <>
       <div id="preloader" className="preloader act-light" hidden suppressHydrationWarning>
-        <LogoDraw className="h-24 w-24" />
+        <LogoDraw loop className="h-24 w-24" />
       </div>
       <script dangerouslySetInnerHTML={{ __html: SCRIPT }} />
     </>

@@ -12,13 +12,13 @@ export function MissingTreasury({ id }: { id: string }) {
   const own = saved?.treasury === id;
   return (
     <>
-      <AppHeader address={saved?.address ?? null} treasury={own ? null : (saved?.treasury ?? null)} />
+      <AppHeader address={saved?.address ?? null} base={!own && saved ? `/treasury/${saved.treasury}` : null} />
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-start justify-center gap-6 px-4 sm:px-6">
         <h1 className="text-[clamp(1.75rem,4vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.03em]">
-          There is no Ekman treasury here
+          There is no Ekman treasury at this address
         </h1>
         <p className="max-w-prose text-ink-2">
-          {own ? "Stellar's testnet no longer has the treasury you opened. You can open a new one." : "Check the address, or open a treasury of your own."}
+          {own ? "Stellar's testnet no longer has the treasury you opened. You can open a new one." : "Check the address or open a treasury of your own."}
         </p>
         {own ? (
           <PillButton

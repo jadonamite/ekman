@@ -12,23 +12,17 @@ export interface NavItem {
 
 export function NavBar({
   links,
-  surface = "light",
   action,
-  logoHeight,
   menuExtra,
 }: {
   links: NavItem[];
-  surface?: "light" | "dark" | "pill" | "pill-light";
   action: React.ReactNode;
-  logoHeight?: number;
   /** Shown under the links in the phone menu. */
   menuExtra?: React.ReactNode;
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const onDark = surface === "dark" || surface === "pill";
-  const isPill = surface === "pill" || surface === "pill-light";
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -50,15 +44,7 @@ export function NavBar({
 
   return (
     <div ref={root} className="relative">
-      <div
-        className={
-          !isPill
-            ? "relative flex items-center justify-between gap-3"
-            : onDark
-              ? "relative flex items-center justify-between gap-3 rounded-full border border-white/15 bg-tile-ink/95 px-4 py-2 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.45)] supports-[backdrop-filter]:bg-tile-ink/70 supports-[backdrop-filter]:backdrop-blur-xl sm:px-6 motion-safe:transition-colors motion-safe:duration-300"
-              : "relative flex items-center justify-between gap-3 rounded-full border border-black/10 bg-plane/95 px-4 py-2 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.22)] supports-[backdrop-filter]:bg-plane/75 supports-[backdrop-filter]:backdrop-blur-xl sm:px-6 motion-safe:transition-colors motion-safe:duration-300"
-        }
-      >
+      <div className="relative flex items-center justify-between gap-3">
         <div className="flex items-center">
           <nav aria-label="Primary" className="hidden items-center gap-6 lg:flex">
             {links.map((link) => (
@@ -67,15 +53,13 @@ export function NavBar({
                 href={link.href}
                 label={link.label}
                 pathname={pathname}
-                onDark={onDark}
               />
             ))}
           </nav>
           <MenuToggle
             open={menuOpen}
-            onDark={onDark}
             onToggle={() => setMenuOpen((v) => !v)}
-            className="lg:hidden"
+            className={links.length > 0 ? "lg:hidden" : "md:hidden"}
           />
         </div>
 
@@ -85,10 +69,7 @@ export function NavBar({
             aria-label="Ekman home"
             className="pointer-events-auto inline-flex min-h-[44px] items-center"
           >
-            <LogoLockup
-              variant={onDark ? "white" : "black"}
-              height={logoHeight ?? (isPill ? 24 : 28)}
-            />
+            <LogoLockup variant="white" height={24} />
           </Link>
         </div>
 
@@ -97,7 +78,6 @@ export function NavBar({
 
       <MobileMenu
         open={menuOpen}
-        onDark={onDark}
         links={links}
         pathname={pathname}
         onNavigate={() => setMenuOpen(false)}
@@ -109,18 +89,14 @@ export function NavBar({
 
 function MenuToggle({
   open,
-  onDark,
   onToggle,
   className = "",
 }: {
   open: boolean;
-  onDark: boolean;
   onToggle: () => void;
   className?: string;
 }) {
-  const bar = `absolute left-1/2 h-[1.5px] w-[18px] -translate-x-1/2 rounded-full motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out ${
-    onDark ? "bg-white" : "bg-ink"
-  }`;
+  const bar = `absolute left-1/2 h-[1.5px] w-[18px] -translate-x-1/2 rounded-full motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out bg-white`;
 
   return (
     <button
@@ -145,14 +121,12 @@ function MenuToggle({
 
 function MobileMenu({
   open,
-  onDark,
   links,
   pathname,
   onNavigate,
   extra,
 }: {
   open: boolean;
-  onDark: boolean;
   links: NavItem[];
   pathname: string;
   onNavigate: () => void;
@@ -160,11 +134,7 @@ function MobileMenu({
 }) {
   return (
     <div
-      className={`absolute left-0 top-[calc(100%+12px)] z-50 w-56 origin-top-left rounded-3xl border p-2 shadow-[0_16px_44px_-14px_rgba(0,0,0,0.45)] lg:hidden motion-safe:transition-[opacity,transform,visibility] motion-safe:duration-200 motion-safe:ease-out ${
-        onDark
-          ? "border-white/15 bg-tile-ink/95 supports-[backdrop-filter]:bg-tile-ink/85 supports-[backdrop-filter]:backdrop-blur-xl"
-          : "border-rule bg-surface"
-      } ${open ? "visible scale-100 opacity-100" : "invisible scale-75 opacity-0"}`}
+      className={`absolute left-0 top-[calc(100%+12px)] z-50 w-56 origin-top-left rounded-3xl border p-2 shadow-[0_16px_44px_-14px_rgba(0,0,0,0.45)] lg:hidden motion-safe:transition-[opacity,transform,visibility] motion-safe:duration-200 motion-safe:ease-out border-white/15 bg-[rgb(20_20_19/0.95)] supports-[backdrop-filter]:backdrop-blur-xl ${open ? "visible scale-100 opacity-100" : "invisible scale-75 opacity-0"}`}
       aria-hidden={!open}
     >
       <nav aria-label="Mobile sections" className="flex flex-col">
@@ -182,13 +152,7 @@ function MobileMenu({
               className={`flex min-h-[44px] items-center rounded-2xl px-4 text-sm font-medium motion-safe:transition-[opacity,transform] motion-safe:duration-200 ${
                 open ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"
               } ${
-                active
-                  ? onDark
-                    ? "bg-white/10 text-white"
-                    : "bg-surface-raised text-ink"
-                  : onDark
-                    ? "text-white/70 hover:bg-white/10 hover:text-white"
-                    : "text-ink-2 hover:bg-surface-raised hover:text-ink"
+                active ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/10 hover:text-white"
               }`}
             >
               {link.label}
@@ -196,7 +160,7 @@ function MobileMenu({
           );
         })}
       </nav>
-      {extra && <div className="mt-2 border-t border-rule px-2 pt-2 md:hidden">{extra}</div>}
+      {extra && <div className={`px-2 md:hidden ${links.length > 0 ? "mt-2 border-t border-rule pt-2" : ""}`}>{extra}</div>}
     </div>
   );
 }
@@ -205,19 +169,17 @@ function NavLink({
   href,
   label,
   pathname,
-  onDark = false,
 }: {
   href: string;
   label: string;
   pathname: string;
-  onDark?: boolean;
 }) {
   const active = pathname === href;
   const base = "inline-flex min-h-[44px] items-center whitespace-nowrap text-sm font-medium transition-colors";
 
   if (active) {
     return (
-      <Link href={href} className={`${base} ${onDark ? "text-white underline underline-offset-4" : "text-ink underline underline-offset-4"}`}>
+      <Link href={href} className={`${base} text-white underline underline-offset-4`}>
         {label}
       </Link>
     );
@@ -226,7 +188,7 @@ function NavLink({
   return (
     <Link
       href={href}
-      className={`${base} ${onDark ? "text-white/70 hover:text-white" : "text-ink-2 hover:text-ink"}`}
+      className={`${base} text-white/70 hover:text-white`}
     >
       {label}
     </Link>

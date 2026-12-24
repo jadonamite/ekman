@@ -42,7 +42,7 @@ export function CashCard({ overview, code }: { overview: Overview; code: string 
   }
 
   return (
-    <DotCard title="Cash" sub="On hand now">
+    <DotCard title="Cash" sub="Cash available in the treasury now">
       <DotText text={money(units(cash))} minCols={COLS} label={`${formatUnits(cash)} ${code} in cash`} />
       <div>
         <DotField
@@ -64,8 +64,8 @@ export function CashCard({ overview, code }: { overview: Overview; code: string 
           ))}
         </dl>
         <p className="mt-3 text-xs text-ink-3">
-          Needed is payouts due before money sent now could return, plus the safety margin.
-          {cash + reserve > 0n && ` 1 dot is ${per.toLocaleString("en-US")} ${code}.`}
+          The amount needed includes payouts due before cash sent to the fund could return, plus the safety margin.
+          {cash + reserve > 0n && ` 1 dot represents ${per.toLocaleString("en-US")} ${code}.`}
         </p>
       </div>
     </DotCard>

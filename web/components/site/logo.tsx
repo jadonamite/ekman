@@ -17,25 +17,13 @@ export function LogoLockup({ variant = "white", height = 24 }: { variant?: "blac
   );
 }
 
-/**
- * The mark drawing itself. With `line` it draws up to that line and keeps it moving, and past the
- * last line the whole mark turns once and settles. Without `line` it draws once, quickly.
- */
-export function LogoDraw({ line, className = "" }: { line?: number; className?: string }) {
-  const state = (i: number) => (line === undefined ? "quick" : i < line ? "drawn" : i === line ? "drawing" : "waiting");
+/** The mark drawing itself line by line: once, or over and over with `loop` while something loads. */
+export function LogoDraw({ loop = false, className = "" }: { loop?: boolean; className?: string }) {
   return (
-    <svg
-      viewBox="0 0 28 28"
-      fill="none"
-      aria-hidden="true"
-      className={`logo-draw ${line !== undefined && line >= LINES.length ? "logo-draw-turn" : ""} ${className}`}
-    >
+    <svg viewBox="0 0 28 28" fill="none" aria-hidden="true" className={`logo-draw ${loop ? "logo-draw-loop" : ""} ${className}`}>
       <path className="logo-guide" d={LINES.join("")} />
       {LINES.map((d, i) => (
-        <g key={d} data-state={state(i)} style={{ "--i": i } as React.CSSProperties}>
-          <path className="logo-line" d={d} pathLength={1} />
-          <path className="logo-current" d={d} pathLength={1} />
-        </g>
+        <path key={d} className="logo-line" d={d} pathLength={1} style={{ "--i": i } as React.CSSProperties} />
       ))}
     </svg>
   );

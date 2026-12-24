@@ -14,74 +14,55 @@
   stroke: var(--ink);
   stroke-width: 3.6;
   stroke-dasharray: 1 2;
-  stroke-dashoffset: 1.12;
-  opacity: 0;
-}
-
-.logo-draw [data-state="drawn"] .logo-line {
   stroke-dashoffset: 0;
-  opacity: 1;
-  transition: stroke-dashoffset 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: logo-draw 420ms cubic-bezier(0.45, 0, 0.2, 1) calc(var(--i) * 110ms) backwards;
 }
 
-.logo-draw [data-state="drawing"] .logo-line {
-  opacity: 1;
-  animation: logo-draw 1500ms cubic-bezier(0.45, 0, 0.2, 1) forwards;
+/* Draws the three lines in turn, rests on the whole mark, clears it and starts again. */
+.logo-draw-loop .logo-line {
+  animation: logo-loop-1 2800ms linear infinite;
 }
 
-.logo-draw [data-state="quick"] .logo-line {
-  opacity: 1;
-  animation: logo-draw 420ms cubic-bezier(0.45, 0, 0.2, 1) calc(var(--i) * 110ms) both;
+.logo-draw-loop .logo-line:nth-of-type(3) {
+  animation-name: logo-loop-2;
 }
 
-/* Runs along the current line for as long as its step takes. */
-.logo-current {
-  stroke: var(--cash);
-  stroke-width: 3.6;
-  stroke-dasharray: 0.16 2;
-  stroke-dashoffset: 0.16;
-  opacity: 0;
-}
-
-.logo-draw [data-state="drawing"] .logo-current,
-.logo-draw-turn [data-state="drawn"] .logo-current {
-  animation: logo-current 1600ms ease-in-out 1400ms infinite;
-}
-
-.logo-draw-turn [data-state="drawn"] .logo-current {
-  animation-delay: calc(1100ms + var(--i) * 180ms);
-}
-
-.logo-draw-turn {
-  transform-origin: 40% 60%;
-  animation: logo-turn 900ms cubic-bezier(0.34, 1.3, 0.5, 1) 200ms both;
+.logo-draw-loop .logo-line:nth-of-type(4) {
+  animation-name: logo-loop-3;
 }
 
 @keyframes logo-draw {
-  to { stroke-dashoffset: 0; }
+  0% { stroke-dashoffset: 1.12; opacity: 0; }
+  1% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
 }
 
-@keyframes logo-current {
-  0% { stroke-dashoffset: 0.16; opacity: 0; }
-  20%, 70% { opacity: 1; }
-  100% { stroke-dashoffset: -1; opacity: 0; }
+@keyframes logo-loop-1 {
+  0% { stroke-dashoffset: 1.12; opacity: 0; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+  1% { opacity: 1; }
+  22% { stroke-dashoffset: 0; opacity: 1; }
+  82% { stroke-dashoffset: 0; opacity: 1; }
+  92%, 100% { stroke-dashoffset: 0; opacity: 0; }
 }
 
-@keyframes logo-turn {
-  0% { transform: rotate(0deg); }
-  45% { transform: rotate(-24deg); }
-  100% { transform: rotate(0deg); }
+@keyframes logo-loop-2 {
+  0%, 18% { stroke-dashoffset: 1.12; opacity: 0; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+  19% { opacity: 1; }
+  38% { stroke-dashoffset: 0; opacity: 1; }
+  82% { stroke-dashoffset: 0; opacity: 1; }
+  92%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@keyframes logo-loop-3 {
+  0%, 34% { stroke-dashoffset: 1.12; opacity: 0; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+  35% { opacity: 1; }
+  52% { stroke-dashoffset: 0; opacity: 1; }
+  82% { stroke-dashoffset: 0; opacity: 1; }
+  92%, 100% { stroke-dashoffset: 0; opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .logo-draw,
-  .logo-draw * {
+  .logo-draw .logo-line {
     animation: none !important;
-    transition: none !important;
-  }
-
-  .logo-draw [data-state] .logo-line {
-    stroke-dashoffset: 0;
-    opacity: 1;
   }
 }

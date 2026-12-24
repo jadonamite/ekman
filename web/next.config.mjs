@@ -19,6 +19,8 @@ const nextConfig = {
   outputFileTracingIncludes: {
     "/treasury": ["../deployments/testnet.json"],
     "/example": ["../deployments/testnet.json"],
+    "/treasury/balance": ["../deployments/testnet.json"],
+    "/example/balance": ["../deployments/testnet.json"],
     "/api/treasury": ["../deployments/testnet.json"],
   },
   async headers() {

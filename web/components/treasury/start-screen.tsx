@@ -119,7 +119,7 @@ export function StartScreen() {
   return (
     <div className="flex flex-1 flex-col" style={leaving ? { visibility: "hidden" } : undefined} suppressHydrationWarning>
       <script dangerouslySetInnerHTML={{ __html: RETURNING }} />
-      <AppHeader address={saved?.address ?? null} treasury={saved?.treasury ?? null} />
+      <AppHeader address={saved?.address ?? null} base={saved ? `/treasury/${saved.treasury}` : null} />
       <main className="dotgrid dotgrid-dark flex flex-1 flex-col items-center justify-center px-4 py-12 text-center">
         <LogoDraw className="h-24 w-24" />
         <h1 className="mt-8 max-w-2xl text-[clamp(2rem,5vw,3.5rem)] font-semibold leading-[1.02] tracking-[-0.035em]">

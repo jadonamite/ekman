@@ -1,6 +1,7 @@
 "use client";
 
 import { PillButton, PillLink } from "@/components/kit/PillButton";
+import { ReloadButton } from "@/components/site/reload-button";
 import type { Failure } from "@/lib/failure";
 
 const VARIAL_URL = "https://varialwallet.com/";
@@ -17,14 +18,15 @@ export function FailureFoot({ failure, onRetry, onCheck, onClose }: { failure: F
   if (failure.why === "missing") {
     return (
       <>
-        <PillButton chip={false} onClick={() => location.reload()}>
-          Reload page
-        </PillButton>
+        <ReloadButton>Reload page</ReloadButton>
         <PillLink href={VARIAL_URL} target="_blank" rel="noreferrer" variant="ghost" chip={false}>
           Get Varial
         </PillLink>
       </>
     );
+  }
+  if (failure.why === "storage") {
+    return <ReloadButton>Reload page</ReloadButton>;
   }
   if (failure.why === "refused") {
     return (

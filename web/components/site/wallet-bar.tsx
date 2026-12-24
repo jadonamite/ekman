@@ -9,8 +9,8 @@ import "./wallet-bar.css";
 
 const COPIED_MS = 1_600;
 
-/** The connected account, shortened. Pressing it copies the whole address. */
-function Address({ address }: { address: string }) {
+/** An address, shortened. Pressing it copies the whole of it. */
+export function Address({ address, whose = "your" }: { address: string; whose?: string }) {
   const [said, setSaid] = useState("");
   useEffect(() => {
     if (!said) return;
@@ -28,7 +28,7 @@ function Address({ address }: { address: string }) {
   }
 
   return (
-    <button type="button" className="wallet-address" onClick={copy} title={address} aria-label={`Copy your address ${address}`}>
+    <button type="button" className="wallet-address" onClick={copy} title={address} aria-label={`Copy ${whose} address ${address}`}>
       <span className="min-w-28 justify-center" aria-live="polite">
         {said || shortAddress(address, 4)}
       </span>
@@ -67,7 +67,7 @@ export function NetworkToggle() {
               Mainnet is coming soon
             </h2>
             <p className="mx-auto mt-2 max-w-72 text-balance text-sm leading-relaxed text-ink-2">
-              You&apos;re on testnet, so no real money moves here.
+              You&apos;re currently on testnet, so no real money moves here.
             </p>
           </div>
         )}

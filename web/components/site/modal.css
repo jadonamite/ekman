@@ -1,7 +1,7 @@
 /* The site's one modal size. Content is centred and the buttons sit at the foot. */
 :root {
   --modal-w: 400px;
-  --modal-h: 640px;
+  --modal-h: 720px;
 }
 
 .modal {
@@ -45,23 +45,17 @@
   color: var(--ink);
 }
 
+/* Content taller than the pop-up scrolls, and the buttons stay in view. */
 .modal-foot {
-  position: relative;
+  position: sticky;
+  bottom: 0;
   z-index: 2;
+  background: #161616;
   display: flex;
   justify-content: center;
   gap: 12px;
   min-height: 84px;
   padding: 16px 24px 24px;
-}
-
-/* On short screens the content scrolls and the buttons stay in view. */
-@media (max-height: 671px) {
-  .modal-foot {
-    position: sticky;
-    bottom: 0;
-    background: #161616;
-  }
 }
 
 @keyframes modal-in {

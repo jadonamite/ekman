@@ -1,7 +1,7 @@
 import { LogoLockup } from "@/components/site/logo";
 import { Skeleton } from "@/components/treasury/parts";
 
-export default function TreasuryLoading() {
+export function DashboardLoading() {
   return (
     <div className="min-h-screen">
       <header className="flex h-[69px] items-center justify-center border-b border-rule bg-plane">

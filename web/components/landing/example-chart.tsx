@@ -48,6 +48,6 @@ const FLOW = flowAhead(EXAMPLE);
 
 export function ExampleChart() {
   return (
-    <FlowDots flow={FLOW} zone="UTC" title="Cash and fund" sub="80,000 to pay out over 14 fund days" days={DAY} />
+    <FlowDots flow={FLOW} zone="UTC" title="Cash and fund" sub="80,000 USDC scheduled for payouts over 14 fund days" days={DAY} />
   );
 }

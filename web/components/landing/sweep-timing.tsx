@@ -21,7 +21,7 @@ interface Scenario {
 const SCENARIOS: Record<string, Scenario> = {
   before: {
     title: "An order at 2:15 PM on Monday makes Monday's cut-off.",
-    body: "The shares arrive as Tuesday starts, and the earliest they can be cash again is the start of Wednesday. Payouts due before then stay in cash.",
+    body: "The fund processes the order on Monday. Shares arrive at the start of Tuesday, and the earliest they can be cash again is the start of Wednesday. Payouts due before then stay in cash.",
     order: at(0, 14.25),
     spans: [
       { holding: "cash", to: at(0, 14.25) },
@@ -31,14 +31,14 @@ const SCENARIOS: Record<string, Scenario> = {
       { holding: "cash", to: 100 },
     ],
     facts: [
-      ["Deals", "Monday"],
+      ["Order processed", "Monday"],
       ["Shares arrive", "Tuesday, 12:00 AM"],
-      ["Cash back from", "Wednesday, 12:00 AM"],
+      ["Cash available again", "Wednesday, 12:00 AM"],
     ],
   },
   after: {
-    title: "An order at 4:10 PM on Monday waits for Tuesday.",
-    body: "It missed the cut-off, so every later step moves by a day. Ekman holds back cash for one more day of payouts before it sends anything.",
+    title: "An order at 4:10 PM on Monday waits until Tuesday.",
+    body: "The order misses Monday's cut-off, so processing starts on Tuesday instead. Ekman accounts for the extra day and keeps more cash available for payouts.",
     order: at(0, 16.17),
     spans: [
       { holding: "cash", to: at(0, 16.17) },
@@ -48,14 +48,14 @@ const SCENARIOS: Record<string, Scenario> = {
       { holding: "cash", to: 100 },
     ],
     facts: [
-      ["Deals", "Tuesday"],
+      ["Order processed", "Tuesday"],
       ["Shares arrive", "Wednesday, 12:00 AM"],
-      ["Cash back from", "Thursday, 12:00 AM"],
+      ["Cash available again", "Thursday, 12:00 AM"],
     ],
   },
   redeem: {
     title: "A payout on Wednesday needs Tuesday's cut-off.",
-    body: "Shares stay in the fund until Tuesday afternoon, then go back in time to land before the payout. An order after 3:00 PM would bring the cash on Thursday, a day late.",
+    body: "To have the money ready for Wednesday's payout, Ekman needs to redeem the shares before Tuesday's cut-off. An order placed after 3:00 PM would miss that window, and the cash would arrive a day too late.",
     order: at(1, 14),
     payout: at(2, 11),
     spans: [
@@ -64,8 +64,8 @@ const SCENARIOS: Record<string, Scenario> = {
       { holding: "cash", to: at(2, 11) },
     ],
     facts: [
-      ["Deals", "Tuesday"],
-      ["Cash lands", "Wednesday, 12:00 AM"],
+      ["Order processed", "Tuesday"],
+      ["Cash arrives", "Wednesday, 12:00 AM"],
       ["Payout sent", "Wednesday, 11:00 AM"],
     ],
   },

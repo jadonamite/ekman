@@ -61,7 +61,7 @@ export function PayoutsCard({
       <DotCard
         title="Payouts"
         sub={`${covers.length} scheduled, soonest first`}
-        left={`1 dot is ${100 / COLS}% of its payout`}
+        left={`1 dot represents ${100 / COLS}% of the payout amount`}
         right={`${formatUnits(total)} ${code}`}
       >
         <div>
@@ -99,7 +99,7 @@ export function PayoutsCard({
   return (
     <DotCard title="Payouts" sub="None scheduled">
       <p className="max-w-prose text-sm leading-relaxed text-ink-2">
-        Each scheduled payout gets a row of dots here. The row fills as its cash becomes ready.
+        Each scheduled payout has a row of dots showing how much of its required cash is ready.
       </p>
       <div className="space-y-6">
         {Array.from({ length: ROWS }, (_, i) => (

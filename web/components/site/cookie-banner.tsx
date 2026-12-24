@@ -16,7 +16,7 @@ export function CookieBanner() {
     >
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 sm:px-8 md:flex-row md:items-center md:justify-between">
         <p className="max-w-prose text-sm leading-relaxed text-ink-2">
-          Ekman saves this choice in your browser, and your test treasury if you open one. It sets no advertising or tracking cookies.{" "}
+          Ekman saves your cookie preference in this browser and, if you open one, your test treasury. The site does not set advertising or tracking cookies.{" "}
           <Link href="/cookies" className="text-ink underline underline-offset-4">
             Read the cookie policy
           </Link>

@@ -17,7 +17,7 @@ export function parseUnits(input: string): bigint {
   if (!/^\d{1,18}(\.\d{1,7})?$/.test(text)) throw new Error("Enter an amount such as 1250.50.");
   const [whole, frac = ""] = text.split(".");
   const value = BigInt(whole) * UNIT + BigInt(frac.padEnd(DECIMALS, "0"));
-  if (value === 0n) throw new Error("Enter an amount above zero.");
+  if (value === 0n) throw new Error("Enter an amount greater than zero.");
   return value;
 }
 
@@ -79,14 +79,14 @@ export function describeNextMove(
     if (ready.length > 0) {
       return {
         headline: ready.length === 1 ? `Settle order #${ready[0].id}` : `Settle ${ready.length} orders`,
-        why: "The fund's settlement time has passed. The next sweep brings the result into the treasury.",
+        why: "The fund's settlement time has passed. The next sweep will bring the result into your treasury.",
       };
     }
     const due = payouts.find((payout) => payout.due <= now);
     if (due && BigInt(due.amount) <= BigInt(plan.cash)) {
       return {
         headline: `Pay ${formatUnits(due.amount)} now`,
-        why: `Payout #${due.id} is due and the cash is on hand.`,
+        why: `Payout #${due.id} is due, and the required cash is available.`,
       };
     }
   }
@@ -95,27 +95,27 @@ export function describeNextMove(
     case "Excess":
       return {
         headline: `Move ${formatUnits(plan.amount)} into the fund before ${by}`,
-        why: `Cash moved now can be back by ${lock}. The ${formatUnits(plan.reserve)} that stays covers every payout due before then, plus the safety margin.`,
+        why: `The cash moved now could be available again by ${lock}. The ${formatUnits(plan.reserve)} remaining in your treasury covers payouts due before then, including the safety margin.`,
       };
     case "PayoutsDue":
       return {
         headline: `Redeem ${formatUnits(plan.amount)} shares before ${by}`,
-        why: "Waiting for the cut-off after this one could bring the cash back too late for a payout.",
+        why: "Waiting for the cut-off after this one could bring the cash back too late for an upcoming payout.",
       };
     case "BelowMinimum":
       return {
         headline: keep,
-        why: `The spare cash is under the ${formatUnits(policy.minSweep)} minimum for an order.`,
+        why: `The available excess is below the ${formatUnits(policy.minSweep)} minimum required for an order.`,
       };
     case "AwaitingShares":
       return BigInt(plan.pendingSubscriptions) > 0n
         ? {
             headline: "Wait for shares to settle",
-            why: "Upcoming payouts need cash from the fund. The shares to redeem are still in an open order.",
+            why: "Upcoming payouts need cash from the fund, but the shares required for redemption are still in an open order.",
           }
         : {
             headline: "Add cash to the treasury",
-            why: "Payouts and the safety margin need more than the cash on hand, and there are no shares left to redeem.",
+            why: "Upcoming payouts and the safety margin require more cash than is currently available. There are no remaining fund shares to redeem.",
           };
     case "NotAllowed":
       return {
@@ -125,20 +125,22 @@ export function describeNextMove(
     case "OrdersFull":
       return {
         headline: "Wait for open orders to settle",
-        why: "The treasury has reached its limit of open orders. The next one goes out when a slot is free.",
+        why: "The treasury has reached its limit for open orders. The next order can be placed when an existing order settles.",
       };
     case "Paused":
       return {
         headline: "Paused by the owner",
-        why: "Sweeps and payouts start again when the owner resumes the treasury.",
+        why: "Sweeps and payouts will start again when the owner resumes the treasury.",
       };
     case "Covered":
       return {
         headline: keep,
         why:
           plan.shortPayout === null
-            ? `Payouts are covered, and there is no spare cash to move before ${by}.`
-            : "Everything the fund can return is already on its way back.",
+            ? `Upcoming payouts are covered. There is no additional cash to move before ${by}.`
+            : BigInt(plan.shares) === 0n && BigInt(plan.pendingCashIn) > 0n
+              ? "All the shares that can be redeemed are already on their way back to cash."
+              : `An order now would not cover payout #${plan.shortPayout} in time.`,
       };
   }
 }

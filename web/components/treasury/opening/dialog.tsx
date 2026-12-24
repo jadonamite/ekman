@@ -11,8 +11,8 @@ import "./opening.css";
 
 export const STEPS = [
   "Creating your treasury on Stellar",
-  "The fund is approving it",
-  "Adding 250,000 test dollars",
+  "Waiting for the fund's approval",
+  "Adding 250,000 test USDC",
   "Almost there",
 ];
 
@@ -24,9 +24,9 @@ export type Opening =
   | { state: "failed"; failure: Failure; step: string | null; at: number };
 
 const WAITING: Record<Waiting, string> = {
-  offline: "This device is offline. We carry on when it reconnects, so keep this open.",
-  service: "Our service has not answered yet. We are asking again, so keep this open.",
-  testnet: "Stellar's testnet is not answering. We are asking again, so keep this open.",
+  offline: "This device is offline. We'll continue when it reconnects, so keep this page open.",
+  service: "Our service hasn't responded yet. We're checking again, so keep this page open.",
+  testnet: "Stellar's testnet hasn't responded yet. We're checking again, so keep this page open.",
 };
 
 export function OpeningDialog({
@@ -63,25 +63,25 @@ export function OpeningDialog({
         <OpenedReceipt opened={opening.opened} onTorn={onEnter} />
       ) : opening.state === "failed" ? (
         <FailedReceipt
-          title={opening.failure.check ? "Not confirmed yet" : "Not opened"}
+          why={opening.failure.why}
+          title={opening.failure.check ? "Not confirmed yet" : "Treasury not opened"}
           reason={opening.failure.message}
           fields={opening.step ? [["Stopped at", opening.step]] : []}
-          outcome={opening.failure.check ? "Not known. Check again before you open another." : "No treasury was opened for you."}
+          outcome={opening.failure.check ? "Not known. Check again before trying to open another treasury." : "No treasury was opened for you."}
           at={opening.at}
         />
       ) : opening.state === "wallet" ? (
-        <Working line={-1} title="Waiting for Varial" note="Varial opens its own window. Approve the request there to continue." />
+        <Working title="Waiting for Varial" note="Varial will open its own window. Approve the request there to continue." />
       ) : opening.state === "checking" ? (
-        <Working line={2} title="Looking for your treasury" note="" />
+        <Working title="Looking for your treasury" note="" />
       ) : (
         <Working
-          line={opening.step}
           title={STEPS[opening.step]}
           note={
             opening.waitingFor
               ? WAITING[opening.waitingFor]
               : opening.slow
-                ? "Testnet is slow right now. This is still going, so keep it open."
+                ? "Stellar's testnet is taking longer than usual to respond. We're still waiting, so keep this page open."
                 : ""
           }
         />

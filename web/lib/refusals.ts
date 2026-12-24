@@ -1,4 +1,4 @@
-const PAUSED = "The treasury is paused. The owner has to resume it first.";
+const PAUSED = "The treasury is paused. The owner must resume it before this action can continue.";
 
 /** The treasury's own error codes, by the method that raises them. */
 const ERRORS: Record<string, Record<number, string>> = {
@@ -7,18 +7,18 @@ const ERRORS: Record<string, Record<number, string>> = {
     1: PAUSED,
     8: "That payout is no longer scheduled. Reload the page to see the current list.",
     9: "That payout is not due yet.",
-    10: "There is not enough cash on hand for this payout.",
+    10: "There is not enough cash available for this payout.",
   },
   add_payout: {
-    2: "Enter an amount above zero.",
-    4: "The due time has already passed. Pick a later one.",
+    2: "Enter an amount greater than zero.",
+    4: "The due time has already passed. Choose a later time.",
     5: "The treasury cannot pay itself. Enter another address.",
-    6: "The treasury already holds 50 payouts. Pay or cancel one first.",
+    6: "The treasury already has 50 scheduled payouts. Pay or cancel one before adding another.",
   },
   cancel_payout: { 8: "That payout is no longer scheduled. Reload the page to see the current list." },
   withdraw: {
-    2: "Enter an amount above zero.",
-    10: "There is not that much cash on hand. The rest is in the fund.",
+    2: "Enter an amount greater than zero.",
+    10: "There is not enough cash in the treasury. The remaining balance is in the fund.",
   },
 };
 
@@ -39,5 +39,5 @@ export function refusal(method: string, error: string): Error {
 export function explain(err: unknown): string {
   if (err instanceof ActionError) return err.message;
   console.error("[action]", err);
-  return "The testnet did not accept the transaction. Wait a few seconds and try again.";
+  return "The testnet did not accept the transaction. Wait a few seconds, then try again.";
 }

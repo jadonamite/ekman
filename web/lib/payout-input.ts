@@ -28,7 +28,7 @@ export async function readRecipient(cfg: FundConfig, input: unknown): Promise<st
     if (!(await testnetAnswers(cfg.rpcUrl))) throw err;
     ready = false;
   }
-  if (!ready) fail(`That address cannot receive ${cfg.cashCode} yet. It needs a trustline for the test dollar.`);
+  if (!ready) fail(`That address cannot receive ${cfg.cashCode} yet. It needs a trustline for the test USDC.`);
   return address;
 }
 
@@ -36,7 +36,7 @@ export async function readRecipient(cfg: FundConfig, input: unknown): Promise<st
 export async function readPayout(cfg: FundConfig, body: Record<string, unknown>) {
   const minutes = Number(body.minutes);
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > 525_600) {
-    fail("Enter how many minutes from now the payout is due.");
+    fail("Enter how many minutes from now the payout should be due.");
   }
   const amount = readAmount(body.amount);
   const payee = await readRecipient(cfg, body.payee);

@@ -1,10 +1,13 @@
 "use client";
 
+import { Check } from "@phosphor-icons/react/dist/ssr/Check";
+import { Seal } from "@phosphor-icons/react/dist/ssr/Seal";
+import { X } from "@phosphor-icons/react/dist/ssr/X";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { DotField } from "@/components/dots/dot-field";
-import type { Dot } from "@/lib/dots";
+import { StellarMark } from "@/components/site/stellar-mark";
+import type { Why } from "@/lib/failure";
 import { dateTime, shortAddress, txUrl, zoneName } from "@/lib/format";
-import type { Opened } from "@/lib/owner";
+import type { Opened, Owner } from "@/lib/owner";
 import { Barcode } from "./barcode";
 
 const AMOUNT = 250_000;
@@ -17,18 +20,18 @@ const TEAR_MS = 480;
 const TEAR_PX = 56;
 const MAX_TILT = 4;
 
-const TICK = ["0000001", "0000010", "1000100", "0101000", "0010000"];
-const CROSS = ["10001", "01010", "00100", "01010", "10001"];
-
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function Stamp({ art, tone }: { art: string[]; tone: string }) {
-  const dots: Dot[] = art.flatMap((row) => [...row].map((on) => (on === "1" ? tone : undefined)));
+type Tone = "good" | "bad" | "unsure";
+
+/** What happened, at a glance: a green tick, a red cross or an amber question mark. */
+function Badge({ tone }: { tone: Tone }) {
+  const Mark = tone === "good" ? Check : X;
   return (
-    <span className="receipt-stamp" aria-hidden="true">
-      <span className="block w-6">
-        <DotField cols={art[0].length} rows={art.length} dots={dots} />
-      </span>
+    <span className="receipt-badge" data-tone={tone} aria-hidden="true">
+      <Seal size={64} weight="fill" className="receipt-seal" />
+      {tone === "unsure" ? <b className="receipt-mark text-xl">?</b> : <Mark size={24} weight="bold" className="receipt-mark" />}
+      {tone === "good" && [0, 1, 2, 3].map((i) => <i key={i} className="receipt-spark" />)}
     </span>
   );
 }
@@ -118,6 +121,23 @@ function CopyAddress({ address }: { address: string }) {
   );
 }
 
+/** A barcode with its text split under the two ends, at the dash if it has one. */
+function Code({ text }: { text: string }) {
+  const dash = text.indexOf("-");
+  const half = dash < 0 ? Math.ceil(text.length / 2) : dash;
+  return (
+    <>
+      <span className="receipt-bars">
+        <Barcode text={text} />
+      </span>
+      <span className="mt-1 flex justify-between px-4 font-mono text-xs tracking-[0.2em]" aria-hidden="true">
+        <span>{text.slice(0, half)}</span>
+        <span>{text.slice(half).replace("-", "")}</span>
+      </span>
+    </>
+  );
+}
+
 /** The strip with the barcode. Pulling it off, clicking it or pressing Enter opens the treasury. */
 function Strip({ address, onTorn }: { address: string; onTorn: () => void }) {
   const strip = useRef<HTMLButtonElement>(null);
@@ -159,7 +179,7 @@ function Strip({ address, onTorn }: { address: string; onTorn: () => void }) {
     <button
       ref={strip}
       type="button"
-      className="receipt-strip"
+      className="receipt-strip paper"
       aria-label="Tear off the strip to open your treasury"
       onClick={tear}
       onPointerDown={(e) => {
@@ -170,13 +190,7 @@ function Strip({ address, onTorn }: { address: string; onTorn: () => void }) {
       onPointerUp={release}
       onPointerCancel={release}
     >
-      <span className="receipt-bars">
-        <Barcode text={code} />
-      </span>
-      <span className="mt-1 flex justify-between px-4 font-mono text-xs tracking-[0.2em]" aria-hidden="true">
-        <span>{code.slice(0, 4)}</span>
-        <span>{code.slice(4)}</span>
-      </span>
+      <Code text={code} />
     </button>
   );
 }
@@ -190,28 +204,35 @@ function When({ at }: { at: number }) {
   );
 }
 
-function OwnerCard({ kind, address }: { kind: "guest" | "wallet"; address: string }) {
+/** A tinted panel with Stellar's symbol, for what stands on the network. */
+function StellarCard({ title, detail }: { title: string; detail: ReactNode }) {
   return (
-    <div className="mt-4 rounded-xl bg-surface-raised px-4 py-3 text-left">
-      <p className="text-xs text-ink-2">Owner</p>
-      <p className="flex items-baseline justify-between gap-4">
-        <span className="whitespace-nowrap text-sm font-medium leading-6">{kind === "wallet" ? "Varial" : "Test key"}</span>
-        <span className="font-mono text-xs">{shortAddress(address, 5)}</span>
-      </p>
+    <div className="receipt-card">
+      <StellarMark className="h-6 w-7 shrink-0" />
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{title}</p>
+        <p className="text-xs text-ink-2">{detail}</p>
+      </div>
     </div>
   );
+}
+
+function OwnerCard({ owner }: { owner: Owner }) {
+  return <StellarCard title={owner.secret ? "Test key" : "Varial"} detail={<span className="font-mono">{shortAddress(owner.address, 5)}</span>} />;
 }
 
 export function OpenedReceipt({ opened, onTorn }: { opened: Opened; onTorn: () => void }) {
   const amount = useCount(AMOUNT);
   return (
     <Paper>
-      <div className="receipt-body">
-        <Stamp art={TICK} tone="ink" />
+      <div className="receipt-head paper">
+        <Badge tone="good" />
         <h2 id="receipt-title" className="mt-3 text-xl font-semibold tracking-tight">
           Treasury opened
         </h2>
-        <p className="mt-1 text-sm text-ink-2">You own it, on Stellar testnet.</p>
+        <p className="mt-1 text-sm text-ink-2">You own it on Stellar testnet.</p>
+      </div>
+      <div className="receipt-body paper">
         <dl className="receipt-fields">
           <div className="flex justify-between gap-4">
             <Field label="Treasury">
@@ -228,62 +249,73 @@ export function OpenedReceipt({ opened, onTorn }: { opened: Opened; onTorn: () =
             <When at={opened.at} />
           </Field>
         </dl>
-        <OwnerCard kind={opened.secret ? "guest" : "wallet"} address={opened.address} />
+        <OwnerCard owner={opened} />
       </div>
       <Strip address={opened.treasury} onTorn={onTorn} />
     </Paper>
   );
 }
 
-/** A receipt without the tear-off strip: what happened, then the details. */
-function PlainReceipt({ art, title, note, children }: { art: string[]; title: string; note: string; children: ReactNode }) {
+type Fields = [label: string, value: string][];
+
+/** A receipt for anything after the opening. The details sit in two columns, above the barcode. */
+function PlainReceipt({ tone, title, note, fields, card, code }: { tone: Tone; title: string; note: string; fields: [string, ReactNode][]; card: ReactNode; code: string }) {
   return (
     <Paper>
-      <div className="receipt-body receipt-body-last">
-        <Stamp art={art} tone="ink" />
+      <div className="receipt-head paper">
+        <Badge tone={tone} />
         <h2 id="receipt-title" className="mt-3 text-xl font-semibold tracking-tight">
           {title}
         </h2>
         <p className="mt-1 text-balance text-sm text-ink-2">{note}</p>
-        <dl className="receipt-fields">{children}</dl>
+      </div>
+      <div className="receipt-body paper">
+        <dl className="receipt-fields grid-cols-2">
+          {fields.map(([label, value], i) => (
+            <Field key={label} label={label} right={i % 2 === 1}>
+              {value}
+            </Field>
+          ))}
+        </dl>
+        {card}
+      </div>
+      <div className="receipt-strip receipt-strip-still paper">
+        <Code text={code} />
       </div>
     </Paper>
   );
 }
 
-type Fields = [label: string, value: string][];
-
-const List = ({ fields }: { fields: Fields }) =>
-  fields.map(([label, value]) => (
-    <Field key={label} label={label}>
-      {value}
-    </Field>
-  ));
-
-export function DoneReceipt({ title, note, fields, hash, at }: { title: string; note: string; fields: Fields; hash: string; at: number }) {
+export function DoneReceipt({ title, note, fields, hash, at, owner }: { title: string; note: string; fields: Fields; hash: string; at: number; owner: Owner | null }) {
+  const link = (
+    <a href={txUrl(hash)} target="_blank" rel="noreferrer" className="receipt-copy font-mono" aria-label="See the transaction on stellar.expert">
+      {shortAddress(hash, 4)}
+    </a>
+  );
   return (
-    <PlainReceipt art={TICK} title={title} note={note}>
-      <List fields={fields} />
-      <Field label="Time">
-        <When at={at} />
-      </Field>
-      <Field label="Transaction">
-        <a href={txUrl(hash)} target="_blank" rel="noreferrer" className="receipt-copy font-mono" aria-label="See the transaction on stellar.expert">
-          {shortAddress(hash, 5)}
-        </a>
-      </Field>
-    </PlainReceipt>
+    <PlainReceipt
+      tone="good"
+      title={title}
+      note={note}
+      fields={[...fields, ["Time", <When key="at" at={at} />], ["Transaction", link]]}
+      card={owner && <OwnerCard owner={owner} />}
+      code={`${hash.slice(0, 4)}${hash.slice(-4)}`.toUpperCase()}
+    />
   );
 }
 
-export function FailedReceipt({ title, reason, fields, outcome, at }: { title: string; reason: string; fields: Fields; outcome: string; at: number }) {
+/** The barcode of a failure holds its reason and time, to quote when asking for help. */
+export function FailedReceipt({ why, title, reason, fields, outcome, at }: { why: Why; title: string; reason: string; fields: Fields; outcome: string; at: number }) {
+  const unsure = why === "unknown";
+  const time = new Date(at * 1000).toTimeString().slice(0, 5).replace(":", "");
   return (
-    <PlainReceipt art={CROSS} title={title} note={reason}>
-      <List fields={fields} />
-      <Field label="Time">
-        <When at={at} />
-      </Field>
-      <Field label="On Stellar">{outcome}</Field>
-    </PlainReceipt>
+    <PlainReceipt
+      tone={unsure ? "unsure" : "bad"}
+      title={title}
+      note={reason}
+      fields={[...fields, ["Time", <When key="at" at={at} />]]}
+      card={<StellarCard title="On Stellar" detail={outcome} />}
+      code={`${why.toUpperCase()}-${time}`}
+    />
   );
 }

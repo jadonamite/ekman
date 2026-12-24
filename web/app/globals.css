@@ -28,6 +28,11 @@
   --shares: #c4f230;
   --critical: #d03b3b;
 
+  /* The state of a request, on receipts only. */
+  --good: #2f8f1f;
+  --bad: #d32f2f;
+  --unsure: #b26a00;
+  --spark: #f2c230;
   --tile-ink: #141413;
   --tile-bone: #eceae4;
   --tile-radius: 22%;

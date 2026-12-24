@@ -25,9 +25,9 @@ const mono = localFont({
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:4310";
 
-const title = "Ekman · Keep cash for payouts, put the rest in the fund";
+const title = "Ekman · Treasury management for scheduled payouts";
 const description =
-  "Ekman holds the cash your next payouts need and moves the rest into a tokenized money-market fund, timed to its daily cut-off and settlement delay.";
+  "Ekman helps businesses manage USDC held for upcoming payouts. It moves the excess into a tokenized money-market fund and plans around the fund's cut-off times and settlement delays.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
