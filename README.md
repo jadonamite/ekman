@@ -4,7 +4,7 @@ Ekman is a treasury contract on Stellar for businesses that hold USDC to pay oth
 
 It is for payroll companies, marketplaces and payment businesses whose balance sits idle between pay dates.
 
-It runs on Stellar testnet at [ekman.namite.xyz](https://ekman.namite.xyz/treasury), where you can open a treasury of your own without a wallet.
+It runs on Stellar testnet at [ekman.namite.xyz](https://ekman.namite.xyz/treasury), where you can open a treasury of your own, with or without a wallet. There is also [an example](https://ekman.namite.xyz/example) from the recorded run.
 
 ![The treasury dashboard](docs/dashboard.png)
 
@@ -71,7 +71,7 @@ EKMAN_SEED=$(openssl rand -hex 32) pnpm service
 NEXT_PUBLIC_EKMAN_SERVICE_URL=http://localhost:4311 pnpm dev
 ```
 
-The service creates its own fund on testnet the first time, which takes two to three minutes. Then choose "Open a treasury" at http://localhost:4310/treasury. If a local demo deployment exists, the dashboard shows that one, so move `deployments/local.json` away first.
+The service creates its own fund on testnet the first time, which takes two to three minutes. Then open a treasury at http://localhost:4310/treasury.
 
 | Command | What it does |
 | --- | --- |
@@ -95,7 +95,7 @@ The service has no database. Its testnet keys are derived from one seed, and the
 | `EKMAN_SEED` | service | Random text of 32 characters or more. Render generates it from [`render.yaml`](render.yaml) |
 | `PORT` | service | Port to listen on, 4311 by default |
 | `STELLAR_RPC_URL`, `STELLAR_HORIZON_URL` | service, scripts | Other testnet servers to use |
-| `NEXT_PUBLIC_EKMAN_SERVICE_URL` | web | Address of the service. Without it the site only shows the recorded run |
+| `NEXT_PUBLIC_EKMAN_SERVICE_URL` | web | Address of the service. Without it `/treasury` shows your local deployment, or the recorded run |
 | `NEXT_PUBLIC_SITE_URL` | web | Address of the site, for link previews and the sitemap |
 
 ## Proof on testnet

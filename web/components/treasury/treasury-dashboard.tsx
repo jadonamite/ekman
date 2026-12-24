@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { FlowDots } from "@/components/dots/flow-dots";
-import { PillButton } from "@/components/kit/PillButton";
+import { PillButton, PillLink } from "@/components/kit/PillButton";
 import { SelectMenu } from "@/components/kit/SelectMenu";
-import { NavBar } from "@/components/site/nav-bar";
-import { NetworkToggle, WalletBar } from "@/components/site/wallet-bar";
+import { AppHeader } from "@/components/site/app-header";
 import {
   HISTORY_TEXT,
   addressUrl,
@@ -30,15 +29,10 @@ import { CutoffCard } from "./cards/cutoff";
 import { PayoutsCard } from "./cards/payouts";
 import { PilesCard } from "./cards/piles";
 import { Eyebrow, ExternalLink, Ledger, Message, PanelBody, Section } from "./parts";
-import { OpenTreasury } from "./open-treasury";
 import { ActionDialog, type ActionText, type Progress } from "./opening/action-dialog";
 import { useZone } from "./use-zone";
 import { WithdrawForm } from "./withdraw";
 
-const LINKS = [
-  { href: "/", label: "Overview" },
-  { href: "/treasury", label: "Treasury" },
-];
 const POLL_MS = 15_000;
 const OWNED_POLL_MS = 6_000;
 const HISTORY_SHOWN = 8;
@@ -217,23 +211,14 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-40 border-b border-rule bg-plane">
-        <div className="mx-auto w-full max-w-6xl px-4 py-3 sm:px-6">
-          <NavBar
-            links={LINKS}
-            surface="dark"
-            logoHeight={24}
-            action={<WalletBar address={saved?.address ?? null} />}
-            menuExtra={<NetworkToggle />}
-          />
-        </div>
-      </header>
+      <AppHeader address={saved?.address ?? null} treasury={saved?.treasury ?? null} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-12 px-4 py-8 sm:px-6 sm:py-12">
         {snap.source === "none" ? (
           <NotDeployed />
         ) : (
           <>
+            {snap.source === "testnet" && !snap.owner && <ExampleNote hasOwn={saved !== null} />}
             <div className="space-y-8">
               <Head
                 sample={sample}
@@ -256,8 +241,6 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
                   ) : null
                 }
               />
-
-              {!snap.owner && !snap.actionsEnabled && !sample && <OpenTreasury />}
 
               {withdrawing && (
                 <WithdrawForm
@@ -465,6 +448,21 @@ export function TreasuryDashboard({ initial, scenario }: { initial: TreasurySnap
   );
 }
 
+/** Marks the recorded run as an example. */
+function ExampleNote({ hasOwn }: { hasOwn: boolean }) {
+  return (
+    <section className="dot-card flex flex-wrap items-center justify-between gap-6 p-4 sm:p-6">
+      <div className="max-w-xl">
+        <h2 className="text-xl font-semibold tracking-tight">This is an example</h2>
+        <p className="mt-2 text-sm leading-relaxed text-ink-2">
+          It shows a treasury from a test run on 23 December 2026. Yours starts with no payouts, and only you control it.
+        </p>
+      </div>
+      <PillLink href="/treasury">{hasOwn ? "Go to your treasury" : "Open your own"}</PillLink>
+    </section>
+  );
+}
+
 /** What the receipt says about an owner's action. */
 function actionText(path: string, body: object, snap: TreasurySnapshot): ActionText {
   const values = body as Record<string, unknown>;
@@ -535,15 +533,7 @@ function Head({
   const move = overview ? describeNextMove(overview, now, zone, orders, payouts) : null;
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Eyebrow>
-          {snap.source === "testnet" ? (snap.owner ? "Opened on Stellar testnet" : "Recorded run on Stellar testnet") : "Stellar testnet"} ·
-          Stand-in fund · Test dollar
-        </Eyebrow>
-        {sample && (
-          <span className="rounded-full bg-ink px-3 py-1 text-xs font-medium text-plane">Sample data</span>
-        )}
-      </div>
+      {sample && <span className="inline-block rounded-full bg-ink px-3 py-1 text-xs font-medium text-plane">Sample data</span>}
       <h1 className="max-w-4xl text-[clamp(1.75rem,4vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.03em]">
         {move?.headline ?? "Treasury"}
       </h1>

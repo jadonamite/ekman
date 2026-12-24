@@ -4,8 +4,6 @@ import { useEffect, useState } from "react";
 import { OWNER_KEY } from "./consent-key";
 import { Failure, isWhy, unreachable, walletWhy } from "./failure";
 
-export const canOpen = Boolean(process.env.NEXT_PUBLIC_EKMAN_SERVICE_URL);
-
 /** The treasury this browser opened. `secret` is set only for a test key made here. */
 export interface Owner {
   treasury: string;
@@ -32,6 +30,18 @@ function save(owner: Owner) {
 }
 
 const OWNER_CHANGED = "ekman:owner";
+
+/** The treasury this browser opened, if any. */
+export const savedTreasury = () => read()?.treasury || null;
+
+export function forgetOwner() {
+  try {
+    localStorage.removeItem(OWNER_KEY);
+  } catch {
+    // Nothing was saved.
+  }
+  dispatchEvent(new Event(OWNER_CHANGED));
+}
 
 /** The saved owner, once the page has loaded. */
 export function useOwner(): Owner | null {

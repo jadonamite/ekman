@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PillLink } from "@/components/kit/PillButton";
 import { AppFooter } from "@/components/site/app-footer";
+import { MissingTreasury } from "@/components/treasury/missing-treasury";
 import { TreasuryDashboard } from "@/components/treasury/treasury-dashboard";
 import { getHostedSnapshot } from "@/lib/chain";
 import { isTreasuryId, SERVICE_URL } from "@/lib/hosted";
@@ -26,12 +27,13 @@ export default async function OpenedTreasuryPage({ params }: { params: Promise<{
     console.error("[treasury]", err);
     failed = true;
   }
-  if (!failed && !snapshot) notFound();
 
   return (
     <div className="flex min-h-screen flex-col">
       {snapshot ? (
         <TreasuryDashboard initial={snapshot} scenario={null} />
+      ) : !failed ? (
+        <MissingTreasury id={id} />
       ) : (
         <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-start justify-center gap-6 px-4 sm:px-6">
           <h1 className="text-[clamp(1.75rem,4vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.03em]">

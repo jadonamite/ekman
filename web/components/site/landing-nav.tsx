@@ -51,7 +51,7 @@ export function LandingNav() {
             links={LINKS}
             surface="light"
             action={
-              <span className="hidden sm:block"><PillLink href="/treasury" chip={false}>Open the treasury</PillLink></span>
+              <span className="hidden sm:block"><PillLink href="/treasury" chip={false}>Open a treasury</PillLink></span>
             }
           />
         </div>
@@ -66,7 +66,7 @@ export function LandingNav() {
               links={LINKS}
               surface={overLight ? "pill-light" : "pill"}
               action={
-                <span className="hidden sm:block"><PillLink href="/treasury" chip={false}>Open the treasury</PillLink></span>
+                <span className="hidden sm:block"><PillLink href="/treasury" chip={false}>Open a treasury</PillLink></span>
               }
             />
           </div>

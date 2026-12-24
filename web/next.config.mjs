@@ -18,6 +18,7 @@ const nextConfig = {
   // The dashboard reads the deployment file at request time.
   outputFileTracingIncludes: {
     "/treasury": ["../deployments/testnet.json"],
+    "/example": ["../deployments/testnet.json"],
     "/api/treasury": ["../deployments/testnet.json"],
   },
   async headers() {

@@ -45,7 +45,7 @@ export default function LandingPage() {
               the fund&apos;s daily cut-off and settlement delay.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <PillLink href="/treasury">Open the treasury</PillLink>
+              <PillLink href="/treasury">Open a treasury</PillLink>
               <PillLink href="/#timing" variant="ghost" chip={false}>
                 How a sweep is timed
               </PillLink>
@@ -101,8 +101,11 @@ export default function LandingPage() {
             <h2 className="mx-auto max-w-3xl text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1] tracking-[-0.04em]">
               See what the treasury does next.
             </h2>
-            <div className="mt-8 flex justify-center">
-              <PillLink href="/treasury">Open the treasury</PillLink>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <PillLink href="/treasury">Open a treasury</PillLink>
+              <PillLink href="/example" variant="ghost" chip={false}>
+                See an example
+              </PillLink>
             </div>
           </div>
         </section>

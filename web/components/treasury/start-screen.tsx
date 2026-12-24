@@ -1,10 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PillButton, PillLink } from "@/components/kit/PillButton";
+import { AppHeader } from "@/components/site/app-header";
+import { LogoDraw } from "@/components/site/logo";
+import { OWNER_KEY } from "@/lib/consent-key";
 import { Failure } from "@/lib/failure";
-import { canOpen, openTreasury, useOwner, type Opened, type Waiting } from "@/lib/owner";
+import { openTreasury, savedTreasury, useOwner, type Opened, type Waiting } from "@/lib/owner";
 import { OpeningDialog, STEPS, type Opening } from "./opening/dialog";
 
 /** A step that takes longer than this gets a word of explanation. */
@@ -15,11 +19,31 @@ const LAST = STEPS.length - 1;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const QUIET =
+  "inline-flex min-h-[44px] items-center text-sm text-ink-2 underline decoration-edge underline-offset-4 transition-colors hover:text-ink hover:decoration-ink-3";
+
 type Kind = "guest" | "wallet";
 
-/** Offers a visitor their own treasury, or the way back to the one they opened. */
-export function OpenTreasury() {
+/** Sends a returning visitor to their treasury before this page is drawn. */
+const RETURNING = `(function(){try{
+var o=JSON.parse(localStorage.getItem("${OWNER_KEY}"));
+if(!o||!o.address||!o.treasury)return;
+window.ekmanLeaving=true;
+document.currentScript.parentElement.style.visibility="hidden";
+location.replace("/treasury/"+encodeURIComponent(o.treasury));
+}catch(e){}})()`;
+
+/** Where a visitor opens a treasury. Someone who has one goes straight to it. */
+export function StartScreen() {
   const router = useRouter();
+  const [leaving, setLeaving] = useState(false);
+  // Links inside the site do not run the script above.
+  useLayoutEffect(() => {
+    const treasury = savedTreasury();
+    if (!treasury || (window as { ekmanLeaving?: boolean }).ekmanLeaving) return;
+    setLeaving(true);
+    router.replace(`/treasury/${treasury}`);
+  }, [router]);
   const saved = useOwner();
   const [kind, setKind] = useState<Kind>("guest");
   const [opening, setOpening] = useState<Opening | null>(null);
@@ -33,8 +57,6 @@ export function OpenTreasury() {
     const timer = setTimeout(() => setOpening((o) => (o?.state === "working" ? { ...o, slow: true } : o)), SLOW_MS);
     return () => clearTimeout(timer);
   }, [step]);
-
-  if (!canOpen) return null;
 
   const busy = opening?.state === "wallet" || opening?.state === "working" || opening?.state === "checking";
   const home = opening?.state === "opened" ? opening.opened.treasury : saved?.treasury;
@@ -64,12 +86,11 @@ export function OpenTreasury() {
         show();
       });
       router.prefetch(`/treasury/${opened.treasury}`);
-      // A treasury opened earlier has no steps to show.
-      if (opened.at * 1000 > started - 5_000) {
-        real = LAST;
-        while (onScreen < LAST) await sleep(100);
-        await sleep(STEP_MS);
-      }
+      // Someone who already had a treasury goes straight to it.
+      if (opened.at * 1000 < started - 5_000) return router.push(`/treasury/${opened.treasury}`);
+      real = LAST;
+      while (onScreen < LAST) await sleep(100);
+      await sleep(STEP_MS);
       setOpening({ state: "opened", opened });
     } catch (err) {
       fail(err, STEPS[real] ?? null);
@@ -96,29 +117,32 @@ export function OpenTreasury() {
   }
 
   return (
-    <section className="dot-card flex flex-wrap items-center justify-between gap-6 p-4 sm:p-6">
-      <div className="max-w-xl">
-        <h2 className="text-xl font-semibold tracking-tight">{home ? "Your treasury is running" : "Open your own treasury"}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-ink-2">
-          {home
-            ? "Add payouts, move cash and watch them get paid, even with this page closed."
-            : "Get 250,000 test dollars in a treasury only you control. Schedule payouts and Ekman pays them on time. It is free, takes under a minute and needs no wallet."}
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-3">
-        {home ? (
-          <PillLink href={`/treasury/${home}`}>Go to your treasury</PillLink>
-        ) : busy ? (
-          <PillButton onClick={() => setShown(true)}>Show progress</PillButton>
-        ) : (
-          <>
-            <PillButton onClick={() => open("guest")}>Open a treasury</PillButton>
-            <PillButton variant="ghost" chip={false} onClick={() => open("wallet")}>
-              Use Varial wallet
-            </PillButton>
-          </>
-        )}
-      </div>
+    <div className="flex flex-1 flex-col" style={leaving ? { visibility: "hidden" } : undefined} suppressHydrationWarning>
+      <script dangerouslySetInnerHTML={{ __html: RETURNING }} />
+      <AppHeader address={saved?.address ?? null} treasury={saved?.treasury ?? null} />
+      <main className="dotgrid dotgrid-dark flex flex-1 flex-col items-center justify-center px-4 py-12 text-center">
+        <LogoDraw className="h-24 w-24" />
+        <h1 className="mt-8 max-w-2xl text-[clamp(2rem,5vw,3.5rem)] font-semibold leading-[1.02] tracking-[-0.035em]">
+          Keep cash for payouts. Put the rest in the fund.
+        </h1>
+        <div className="mt-8 flex flex-col items-center gap-3">
+          {home ? (
+            <PillLink href={`/treasury/${home}`}>Go to your treasury</PillLink>
+          ) : busy ? (
+            <PillButton onClick={() => setShown(true)}>Show progress</PillButton>
+          ) : (
+            <>
+              <PillButton onClick={() => open("wallet")}>Connect Varial</PillButton>
+              <button type="button" onClick={() => open("guest")} className={QUIET}>
+                Try it without a wallet
+              </button>
+            </>
+          )}
+        </div>
+        <Link href="/example" className={`mt-8 ${QUIET}`}>
+          See an example
+        </Link>
+      </main>
       {opening && (
         <OpeningDialog
           opening={opening}
@@ -129,6 +153,6 @@ export function OpenTreasury() {
           onEnter={() => home && router.push(`/treasury/${home}`)}
         />
       )}
-    </section>
+    </div>
   );
 }
