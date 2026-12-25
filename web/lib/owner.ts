@@ -51,7 +51,12 @@ export function useOwner(): Owner | null {
     const look = () => setOwner(read());
     look();
     addEventListener(OWNER_CHANGED, look);
-    return () => removeEventListener(OWNER_CHANGED, look);
+    // Another tab connected or disconnected.
+    addEventListener("storage", look);
+    return () => {
+      removeEventListener(OWNER_CHANGED, look);
+      removeEventListener("storage", look);
+    };
   }, []);
   return owner?.treasury ? owner : null;
 }

@@ -75,3 +75,66 @@
 .wallet-address:hover span {
   border-color: var(--ink-3);
 }
+
+/* The caret fits inside the width an address without one has. */
+.wallet-address .wallet-account {
+  gap: 4px;
+  padding: 0 8px;
+}
+
+.wallet-account svg {
+  flex: none;
+  color: var(--ink-3);
+  transition: transform 160ms ease;
+}
+
+.wallet-address[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.wallet-menu {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  width: 208px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.2);
+  animation: wallet-menu-in 160ms ease-out;
+}
+
+.wallet-menu button {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--ink);
+}
+
+.wallet-menu button:hover {
+  background: var(--surface-raised);
+}
+
+@keyframes wallet-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallet-menu {
+    animation: none;
+  }
+
+  .wallet-account svg {
+    transition: none;
+  }
+}
