@@ -73,14 +73,15 @@ export async function POST(request: Request) {
   if (!fund) return refuse("Our service did not answer.", 503, "service");
   try {
     if ((await hostedOwner(fund, treasury)) !== source) return refuse("Only the owner of this treasury can do that.", 403);
-    if (!action) return NextResponse.json({ xdr: await acceptCash(fund, source), passphrase: fund.passphrase });
+    const sponsor = fund.sponsor ?? null;
+    if (!action) return NextResponse.json({ xdr: await acceptCash(fund, source), passphrase: fund.passphrase, sponsor });
     const args = (await action.args(fund, body)) as Record<string, unknown> | null;
     const base = await readClient(fund, action.on === "cash" ? fund.cash : treasury);
     const client = new contract.Client(base.spec, { ...base.options, publicKey: source });
     const tx = await contract.Client.invoke(client, action.method, args, { fee: FEE, timeoutInSeconds: VALID_SECS });
     if (tx.simulation && rpc.Api.isSimulationError(tx.simulation)) throw refusal(action.method, tx.simulation.error);
     if (!tx.built) throw new Error("The transaction was not built");
-    return NextResponse.json({ xdr: withHeadroom(tx.built).toXdr(), passphrase: fund.passphrase });
+    return NextResponse.json({ xdr: withHeadroom(tx.built).toXdr(), passphrase: fund.passphrase, sponsor });
   } catch (err) {
     if (err instanceof ActionError) return refuse(err.message, 422);
     return refuse(explain(err), 422, (await testnetAnswers()) ? "rejected" : "testnet");

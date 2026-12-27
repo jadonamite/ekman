@@ -106,6 +106,8 @@ export interface FundConfig {
   cashIssuer: string;
   shareIssuer: string;
   deskAdmin: string;
+  /** Ekman's fee account, which pays network fees for owners. Unset where nothing is sponsored. */
+  sponsor?: string;
   /** Accounts that can receive the test dollar, offered as payees. */
   payees?: { name: string; address: string }[];
 }

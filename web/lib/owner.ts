@@ -257,6 +257,21 @@ async function settle(hash: string, expires: number, patience: number): Promise<
   );
 }
 
+/** Signs a short text as the owner (SEP-53), for requests that are not transactions. Base64. */
+export async function signText(owner: Owner, message: string): Promise<string> {
+  const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+  if (owner.secret) {
+    const { Keypair } = await import("@stellar/stellar-sdk");
+    return toBase64(Keypair.fromSecret(owner.secret).signMessage(message));
+  }
+  const varial = await findVarial();
+  await checkNetwork(varial, NETWORK.passphrase);
+  const res = await varial.signMessage(message, { networkPassphrase: NETWORK.passphrase, address: owner.address });
+  if (res.error || !res.signedMessage) throw new Failure(walletWhy(res.error, Boolean((await varial.getAddress()).address)));
+  if (res.signerAddress && res.signerAddress !== owner.address) throw new Failure("account");
+  return typeof res.signedMessage === "string" ? res.signedMessage : toBase64(res.signedMessage);
+}
+
 /** Prepares an action, has the owner sign it, and sends it. */
 async function signAndSend(owner: Owner, action: string, body: object, tell: (stage: Stage) => void): Promise<string> {
   const post = (url: string, data: object) =>
@@ -265,7 +280,7 @@ async function signAndSend(owner: Owner, action: string, body: object, tell: (st
   const prepared = await post("/api/tx", { ...body, action, treasury: owner.treasury, source: owner.address }).catch(() => {
     throw unreachable();
   });
-  const ready = (await prepared.json().catch(() => ({}))) as { xdr?: string; passphrase?: string; error?: string; why?: string };
+  const ready = (await prepared.json().catch(() => ({}))) as { xdr?: string; passphrase?: string; sponsor?: string | null; error?: string; why?: string };
   if (!prepared.ok || !ready.xdr) throw refusal(ready);
 
   const { Keypair, Transaction } = await import("@stellar/stellar-sdk").catch(() => {
@@ -284,8 +299,11 @@ async function signAndSend(owner: Owner, action: string, body: object, tell: (st
 
   tell("sending");
   const tx = new Transaction(signed, NETWORK.passphrase);
-  const hash = Array.from(tx.hash(), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  const res = await post("/api/tx/send", { xdr: signed, treasury: owner.treasury }).catch(() => null);
+  // With a fee account, the network sees the fee-bump around the action, so that is the hash to follow.
+  const { feeBump } = await import("./fee-bump");
+  const sent = ready.sponsor ? feeBump(tx, ready.sponsor, NETWORK.passphrase) : tx;
+  const hash = Array.from(sent.hash(), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const res = await post("/api/tx/send", { xdr: signed, treasury: owner.treasury, sponsored: Boolean(ready.sponsor) }).catch(() => null);
   const answer = (await res?.json().catch(() => null)) as { hash?: string; error?: string; why?: string; failed?: boolean } | null;
   if (answer?.hash) return answer.hash;
   if (answer?.failed) throw new FailedOnNetwork();

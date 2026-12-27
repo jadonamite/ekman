@@ -32,12 +32,12 @@ function useCopy(address: string) {
 }
 
 /** An address, shortened. Pressing it copies the whole of it. */
-export function Address({ address, whose = "your" }: { address: string; whose?: string }) {
+export function Address({ address, whose = "your", label }: { address: string; whose?: string; label?: string }) {
   const { said, copy } = useCopy(address);
   return (
     <button type="button" className="wallet-address" onClick={copy} title={address} aria-label={`Copy ${whose} address ${address}`}>
       <span className="min-w-28 justify-center" aria-live="polite">
-        {said || shortAddress(address, 4)}
+        {said || label || shortAddress(address, 4)}
       </span>
     </button>
   );

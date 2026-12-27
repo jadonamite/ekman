@@ -4,11 +4,16 @@ import { visitorOf } from "./lib/caller.mjs";
 import { deploymentPath, readDeploymentFile } from "./lib/deployment.mjs";
 import { Faucet } from "./lib/faucet.mjs";
 import { Fund, KEEPER_ROLES } from "./lib/fund.mjs";
+import { Alerts } from "./lib/alerts.mjs";
 import { Keeper } from "./lib/keeper.mjs";
+import { Mailer } from "./lib/mail.mjs";
+import { Names } from "./lib/names.mjs";
+import { Sealer, Tokens } from "./lib/proof.mjs";
+import { Sponsor } from "./lib/sponsor.mjs";
 import { fundWithFriendbot } from "./lib/keys.mjs";
 import { Lanes, Limit } from "./lib/lanes.mjs";
 import { Refusal } from "./lib/refusal.mjs";
-import { chainTime, connect, sleep } from "./lib/tx.mjs";
+import { chainTime, connect, sleep, topUp } from "./lib/tx.mjs";
 
 /*
  * The hosted service: opens a treasury for each visitor, prices the stand-in fund, and keeps
@@ -21,7 +26,10 @@ const IDLE_MS = 60_000;
 /** One where something just failed is looked at again after this. */
 const RETRY_MS = 15_000;
 const MAX_TREASURIES = 400;
-const MAX_BODY = 2_000;
+const MAX_BODY = 20_000;
+/** Alerts look for new activity this often. */
+const ALERTS_MS = 60_000;
+const SITE = (process.env.EKMAN_SITE_URL || "https://ekman.namite.xyz").replace(/\/$/, "");
 const HOUR = 3_600_000;
 /** The fund grows slowly here, because its five-minute days go by quickly. */
 const NAV_GROWTH_PPM = 5n;
@@ -32,6 +40,9 @@ const overall = new Limit(40, HOUR);
 
 let fund = null;
 let faucet = null;
+let alerts = null;
+let names = null;
+let sponsor = null;
 let problem = null;
 let lastRound = 0;
 const opening = new Map();
@@ -138,6 +149,12 @@ async function run() {
       const next = new Fund(await connect(), process.env.EKMAN_SEED, code, log);
       await next.start();
       if (next.printsCash) faucet = new Faucet((owner) => next.cashOf(owner), (to, amount) => next.mint(to, amount));
+      const seed = process.env.EKMAN_SEED;
+      names = new Names(next);
+      names.load(next.entries);
+      alerts = new Alerts({ fund: next, mailer: new Mailer({ log }), tokens: new Tokens(seed), sealer: new Sealer(seed), site: SITE, log });
+      alerts.load(next.entries);
+      sponsor = new Sponsor({ fund: next, keypair: next.keys.sponsor, topUp: (id, target) => topUp(next.server, id, target), log });
       fund = next;
       problem = null;
     } catch (err) {
@@ -153,6 +170,12 @@ async function run() {
     log,
     NAV_GROWTH_PPM,
   );
+  void (async () => {
+    for (;;) {
+      await sleep(ALERTS_MS);
+      await alerts.watch().catch((err) => log(`alerts: ${err.message.slice(0, 200)}`));
+    }
+  })();
   for (;;) {
     try {
       await round(pricer);
@@ -209,6 +232,24 @@ async function answer(req) {
       if (typeof owner !== "string" || !fund.treasuryOf(owner)) throw new Refusal(403, "Open a treasury first.");
       return [201, await faucet.give(owner, await visitorOf(req))];
     }
+  }
+  if (path === "sponsor" && req.method === "POST" && !id) {
+    const { xdr } = (await readBody(req)) ?? {};
+    return [200, sponsor.bump(xdr)];
+  }
+  if (path === "names") {
+    if (req.method === "GET" && id) {
+      const treasury = names.lookup(decodeURIComponent(id));
+      return treasury ? [200, { name: decodeURIComponent(id).toLowerCase(), treasury }] : [404, { error: "No treasury has that name." }];
+    }
+    if (req.method === "POST" && !id) return [200, await names.claim((await readBody(req)) ?? {})];
+  }
+  if (path === "name-of" && req.method === "GET" && id) return [200, { name: names.nameOf(id) }];
+  if (path === "alerts") {
+    if (req.method === "POST" && id === "confirm") return [200, await alerts.confirm(((await readBody(req)) ?? {}).t)];
+    if (req.method === "POST" && id === "stop") return [200, await alerts.stop(((await readBody(req)) ?? {}).t)];
+    if (req.method === "POST" && !id) return [200, await alerts.ask((await readBody(req)) ?? {})];
+    if (req.method === "GET" && id) return [200, alerts.status(id)];
   }
   if (path === "openings" && req.method === "GET" && id) {
     return [200, { step: fund.treasuryOf(id) ? "done" : (steps.get(id) ?? null) }];

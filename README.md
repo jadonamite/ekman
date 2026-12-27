@@ -1,5 +1,7 @@
 # Ekman
 
+**Live on Stellar testnet: [ekman.namite.xyz](https://ekman.namite.xyz)**
+
 Ekman is a treasury contract on Stellar for businesses that hold USDC to pay other people. It keeps the cash that upcoming payouts need and moves the rest into a tokenized money-market fund. Orders are timed around the fund's daily cut-off and settlement delay, so the cash is back before a payout is due.
 
 It is for payroll companies, marketplaces and payment businesses whose balance sits idle between pay dates.
@@ -78,6 +80,7 @@ The service creates its own fund on testnet the first time, which takes two to t
 | `pnpm verify` | Checks every contract and transaction in `deployments/testnet.json` on chain. Needs no keys |
 | `pnpm test` | Runs the contract tests |
 | `pnpm test:scripts` | Runs the service tests |
+| `pnpm --filter @ekman/web test` | Runs the dashboard tests |
 | `pnpm dev` | Starts only the dashboard, reading the recorded testnet deployment unless you have a local one |
 | `pnpm keeper` | Runs only the keeper |
 | `pnpm service` | Runs the hosted service |
@@ -143,6 +146,11 @@ scripts                deploy, demo, keeper, hosted service and verify
 web                    landing page and dashboard (Next.js)
 deployments            recorded testnet deployment
 ```
+
+## More
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): setup, how the parts fit, tests, and where a real fund plugs in
+- [INTEGRATION.md](INTEGRATION.md): how another product could use Ekman, and what is missing
 
 ## Licence
 

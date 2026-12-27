@@ -1,4 +1,4 @@
-import { Asset, rpc, Transaction } from "@stellar/stellar-sdk";
+import { Asset, FeeBumpTransaction, rpc, Transaction } from "@stellar/stellar-sdk";
 import { after, NextResponse } from "next/server";
 import { rpcServer } from "@/lib/clients";
 import type { Why } from "@/lib/failure";
@@ -23,24 +23,38 @@ function ours(tx: Transaction, fund: FundConfig): boolean {
 export async function POST(request: Request) {
   const refuse = (error: string, status: number, why?: Why) => NextResponse.json({ error, why }, { status });
   if (!SERVICE_URL) return refuse("This site has no hosted treasuries.", 404);
-  let tx: Transaction;
+  let sponsored = false;
+  let tx: Transaction | FeeBumpTransaction;
   let treasury: unknown;
   const fund = await hostedFund().catch(() => null);
   if (!fund) return refuse("Our service did not answer.", 503, "service");
   try {
-    const body = (await request.json()) as { xdr: string; treasury?: unknown };
+    const body = (await request.json()) as { xdr: string; treasury?: unknown; sponsored?: unknown };
     const { xdr } = body;
     treasury = body.treasury;
     if (typeof xdr !== "string" || xdr.length > 50_000) throw new Error();
     tx = new Transaction(xdr, fund.passphrase);
     if (!ours(tx, fund)) throw new Error();
+    sponsored = body.sponsored === true && Boolean(fund.sponsor);
   } catch {
     return refuse("The signed transaction could not be read.", 400);
+  }
+  if (sponsored) {
+    // Ekman's fee account pays the network fee, so the owner needs no XLM.
+    const res = await fetch(`${SERVICE_URL}/sponsor`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ xdr: tx.toXDR() }),
+      signal: AbortSignal.timeout(10_000),
+    }).catch(() => null);
+    const answer = (await res?.json().catch(() => null)) as { xdr?: string; error?: string } | null;
+    if (!res?.ok || !answer?.xdr) return refuse(answer?.error ?? "Our fee account did not answer.", res ? 422 : 503, res ? "rejected" : "service");
+    tx = new FeeBumpTransaction(answer.xdr, fund.passphrase);
   }
 
   const server = rpcServer(fund);
   const hash = Buffer.from(tx.hash()).toString("hex");
-  const expires = Number(tx.timeBounds?.maxTime ?? 0);
+  const expires = Number((tx instanceof FeeBumpTransaction ? tx.innerTransaction : tx).timeBounds?.maxTime ?? 0);
   const giveUp = Date.now() + WAIT_MS;
   let nextSend = 0;
   while (Date.now() < giveUp) {

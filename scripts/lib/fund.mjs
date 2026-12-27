@@ -34,7 +34,7 @@ const FUND_CASH = 100_000_000n * UNIT;
 const PAYEES = ["payroll", "supplier", "contractor"];
 const KEEPERS = 4;
 export const KEEPER_ROLES = Array.from({ length: KEEPERS }, (_, i) => `keeper${i}`);
-const ROLES = ["registry", "deskAdmin", "opener", "cashIssuer", "shareIssuer", ...PAYEES, ...KEEPER_ROLES];
+const ROLES = ["registry", "deskAdmin", "opener", "cashIssuer", "shareIssuer", "sponsor", ...PAYEES, ...KEEPER_ROLES];
 const DESK_ENTRY = "desk";
 const READY_ENTRY = "ready";
 
@@ -138,6 +138,8 @@ export class Fund {
   /** Finds the fund this seed owns, or creates it. A start that was cut short is continued. */
   async start() {
     const cashAsset = new Asset(CASH.code, this.cashIssuer);
+    this.cashAsset = cashAsset;
+    this.passphrase = PASSPHRASE;
     const shareAsset = new Asset(SHARE_CODE, this.id("shareIssuer"));
     this.cash = cashAsset.contractId(PASSPHRASE);
     this.share = shareAsset.contractId(PASSPHRASE);
@@ -157,6 +159,10 @@ export class Fund {
       const [at, owner] = value.split(" ");
       this.treasuries.set(name, { id: name, owner, at: parseInt(at, 36) });
     }
+    /** Every data entry, for the names and alerts kept beside the treasuries. */
+    this.entries = registry ?? new Map();
+    // The fee account came after the first funds, so it is created here when missing.
+    await fundWithFriendbot(this.id("sponsor")).catch((err) => this.log(`Fee account not created yet: ${err.message}`));
     this.log(`Fund desk ${this.desk}, ${this.treasuries.size} treasuries`);
   }
 
@@ -270,6 +276,7 @@ export class Fund {
       cashIssuer: this.cashIssuer,
       shareIssuer: this.id("shareIssuer"),
       deskAdmin: this.id("deskAdmin"),
+      sponsor: this.id("sponsor"),
       payees: PAYEES.map((name) => ({ name, address: this.id(name) })),
     };
   }
