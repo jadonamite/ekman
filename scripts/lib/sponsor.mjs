@@ -1,4 +1,4 @@
-import { Address, Asset, scValToNative, Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Address, Asset, Keypair, scValToNative, Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import { Limit } from "./lanes.mjs";
 import { Refusal } from "./refusal.mjs";
 
@@ -17,6 +17,13 @@ export function bumpBaseFee(inner) {
   const resource = data ? BigInt(data.resourceFee) : 0n;
   const perOp = (BigInt(inner.fee) - resource) / BigInt(inner.operations.length);
   return (perOp < 100n ? 100n : perOp).toString();
+}
+
+/** Whether the account a transaction comes from has really signed it. */
+export function signedBySource(inner) {
+  const owner = Keypair.fromPublicKey(inner.source);
+  const hash = inner.hash();
+  return inner.signatures.some((s) => owner.verify(hash, typeof s.signature === "function" ? s.signature() : s.signature));
 }
 
 /** Why Ekman will not pay for `inner`, or null if it will. */
@@ -69,6 +76,8 @@ export class Sponsor {
       cashAsset: fund.cashAsset,
     });
     if (why) throw new Refusal(403, why);
+    // Checked before counting, so nobody can use up another owner's allowance.
+    if (!signedBySource(inner)) throw new Refusal(403, "The action is not signed by the owner.");
     if (!this.uses.take(inner.source)) throw new Refusal(429, "Too many actions from this owner in the last hour.");
     const bumped = TransactionBuilder.buildFeeBumpTransaction(this.keypair, bumpBaseFee(inner), inner, fund.passphrase);
     bumped.sign(this.keypair);

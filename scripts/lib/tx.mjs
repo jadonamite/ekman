@@ -29,7 +29,8 @@ const MAX_FEE = 100_000n * XLM;
 const MIN_BALANCE = 100n * XLM;
 /** Extra faucet accounts one run may use to pay fees. */
 const MAX_TOP_UPS = 10;
-let topUps = 0;
+/** When each top-up was made. The limit is per hour, so a long-running service recovers. */
+let topUps = [];
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -89,12 +90,11 @@ export async function nativeBalance(server, publicKey) {
 export async function topUp(server, publicKey, target) {
   let balance = BigInt(await nativeBalance(server, publicKey));
   while (balance < target) {
-    if (topUps >= MAX_TOP_UPS) {
-      throw new Error(
-        `This run already used the testnet faucet ${topUps} times for fees; stopping here`,
-      );
+    topUps = topUps.filter((at) => at > Date.now() - 3_600_000);
+    if (topUps.length >= MAX_TOP_UPS) {
+      throw new Error(`The testnet faucet was used ${topUps.length} times for fees in the last hour; stopping here`);
     }
-    topUps += 1;
+    topUps.push(Date.now());
     const { helper } = newKeys(["helper"]);
     await fundWithFriendbot(helper.publicKey());
     await submit(

@@ -8,10 +8,11 @@ import { Alerts } from "./lib/alerts.mjs";
 import { Keeper } from "./lib/keeper.mjs";
 import { Mailer } from "./lib/mail.mjs";
 import { Names } from "./lib/names.mjs";
+import { Openings } from "./lib/openings.mjs";
 import { Sealer, Tokens } from "./lib/proof.mjs";
 import { Sponsor } from "./lib/sponsor.mjs";
 import { fundWithFriendbot } from "./lib/keys.mjs";
-import { Lanes, Limit } from "./lib/lanes.mjs";
+import { Lanes } from "./lib/lanes.mjs";
 import { Refusal } from "./lib/refusal.mjs";
 import { chainTime, connect, sleep, topUp } from "./lib/tx.mjs";
 
@@ -30,13 +31,11 @@ const MAX_BODY = 20_000;
 /** Alerts look for new activity this often. */
 const ALERTS_MS = 60_000;
 const SITE = (process.env.EKMAN_SITE_URL || "https://ekman.namite.xyz").replace(/\/$/, "");
-const HOUR = 3_600_000;
 /** The fund grows slowly here, because its five-minute days go by quickly. */
 const NAV_GROWTH_PPM = 5n;
 
 const log = (line) => console.log(`${new Date().toISOString().slice(11, 19)}  ${line}`);
-const perVisitor = new Limit(3, HOUR);
-const overall = new Limit(40, HOUR);
+const openings = new Openings();
 
 let fund = null;
 let faucet = null;
@@ -51,6 +50,8 @@ const steps = new Map();
 const keepers = new Map();
 const nextLook = new Map();
 const keeperLanes = new Lanes();
+/** Treasuries being worked on, which a later round leaves alone. */
+const busy = new Set();
 
 async function open(owner, visitor) {
   const existing = fund.treasuryOf(owner);
@@ -59,28 +60,15 @@ async function open(owner, visitor) {
   if (fund.treasuries.size + opening.size >= MAX_TREASURIES) {
     throw new Refusal(503, "Every test treasury has been taken. The recorded proof run is still open to explore.");
   }
-  const allowed = perVisitor.take(visitor);
-  if (!allowed || !overall.take("all")) {
-    if (allowed) perVisitor.undo(visitor);
-    throw new Refusal(
-      429,
-      allowed
-        ? `Ekman has opened ${overall.max} treasuries in the last hour, which is its limit.`
-        : `This network has opened ${perVisitor.max} treasuries in the last hour, which is the limit.`,
-    );
-  }
-  const job = (async () => {
+  const job = openings.run(visitor, async () => {
     // The owner's account needs test XLM to pay for its own transactions.
     const treasury = await fund.open(owner, (step) => steps.set(owner, step), () => fundWithFriendbot(owner));
     log(`Opened ${treasury.id}`);
     return treasury;
-  })();
+  });
   opening.set(owner, job);
   try {
     return await job;
-  } catch (err) {
-    perVisitor.undo(visitor);
-    throw err;
   } finally {
     opening.delete(owner);
     steps.delete(owner);
@@ -106,7 +94,7 @@ function keeperFor(id) {
 
 /** Prices the fund and looks after every treasury that may have something due. */
 async function round(pricer) {
-  const wanted = [...fund.treasuries.keys()].filter((id) => (nextLook.get(id) ?? 0) <= Date.now());
+  const wanted = [...fund.treasuries.keys()].filter((id) => !busy.has(id) && (nextLook.get(id) ?? 0) <= Date.now());
   if (wanted.length === 0) return;
   await pricer.loadCalendar();
   const seen = await Promise.all(
@@ -125,10 +113,12 @@ async function round(pricer) {
   if (orders.length > 0 || found.some(({ state }) => state.payouts.length > 0)) {
     await fund.lanes.run("deskAdmin", async () => pricer.strikeNav(await chainTime(fund.server), orders));
   }
-  await Promise.all(
-    found.map(({ id, state }) => {
-      const { role, keeper } = keeperFor(id);
-      return keeperLanes.run(role, async () => {
+  // Not awaited, so one slow treasury does not hold up the others or the next price.
+  for (const { id, state } of found) {
+    const { role, keeper } = keeperFor(id);
+    busy.add(id);
+    void keeperLanes
+      .run(role, async () => {
         const idle = state.orders.length === 0 && state.payouts.length === 0;
         nextLook.set(id, Date.now() + (idle ? IDLE_MS : POLL_MS));
         try {
@@ -136,9 +126,9 @@ async function round(pricer) {
         } catch (err) {
           log(`${id.slice(0, 6)}  ${err.message.slice(0, 200)}`);
         }
-      });
-    }),
-  );
+      })
+      .finally(() => busy.delete(id));
+  }
 }
 
 async function run() {
@@ -178,6 +168,7 @@ async function run() {
   })();
   for (;;) {
     try {
+      if (!fund.sponsorReady) await fund.ensureSponsor();
       await round(pricer);
       lastRound = Date.now();
       problem = null;

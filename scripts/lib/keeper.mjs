@@ -183,7 +183,10 @@ export class Keeper {
     if (plan.reason === PAUSED) {
       if (!this.wasPaused) this.log("The treasury is paused; no sweeps or payments");
       this.wasPaused = true;
-      return true;
+      // Money already on its way back from the fund is still collected.
+      const at = await chainTime(this.server);
+      if (!orders.some((o) => Number(o.settles_at) <= at)) return true;
+      return (await this.attempt("Settle while paused", at, TREASURY_ERRORS, () => this.sendTreasury("settle"), SWEEP_RETRY_AFTER_SECS)) !== false;
     }
     this.wasPaused = false;
 

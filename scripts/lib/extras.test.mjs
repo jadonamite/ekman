@@ -4,7 +4,9 @@ import { Account, Address, Asset, Keypair, Networks, Operation, TransactionBuild
 import { compose, maskEmail, validEmail } from "./mail.mjs";
 import { validName } from "./names.mjs";
 import { Sealer, Tokens, alertsMessage, checkSigned } from "./proof.mjs";
-import { MAX_FEE, bumpBaseFee, refuseToSponsor } from "./sponsor.mjs";
+import { MAX_FEE, bumpBaseFee, refuseToSponsor, signedBySource } from "./sponsor.mjs";
+import { entriesSince, markOf } from "./alerts.mjs";
+import { Keeper } from "./keeper.mjs";
 
 const SEED = "x".repeat(40);
 const owner = Keypair.random();
@@ -89,4 +91,42 @@ test("a fee-bump built twice from the same signed action has the same hash", () 
   const b = TransactionBuilder.buildFeeBumpTransaction(sponsor, fee, inner, Networks.TESTNET);
   b.sign(sponsor);
   assert.equal(Buffer.from(a.hash()).toString("hex"), Buffer.from(b.hash()).toString("hex"));
+});
+
+test("new history entries are found when the capped history is full", () => {
+  const entry = (n) => ({ at: BigInt(n), kind: 5, id: BigInt(n), amount: 1n });
+  const full = Array.from({ length: 40 }, (_, i) => entry(i + 1));
+  const next = [...full.slice(2), entry(41), entry(42)];
+  assert.deepEqual(entriesSince(next, markOf(full)), [entry(41), entry(42)]);
+  assert.deepEqual(entriesSince(full, markOf(full)), []);
+  assert.deepEqual(entriesSince(full, markOf([])), full);
+  assert.deepEqual(entriesSince(full, undefined), []);
+});
+
+test("a fee is only offered for an action its source signed", () => {
+  const owner = Keypair.random();
+  const build = () =>
+    new TransactionBuilder(new Account(owner.publicKey(), "1"), { fee: "100", networkPassphrase: Networks.TESTNET })
+      .addOperation(Operation.changeTrust({ asset: new Asset("USDC", Keypair.random().publicKey()) }))
+      .setTimeout(60)
+      .build();
+  const unsigned = build();
+  assert.equal(signedBySource(unsigned), false);
+  const other = build();
+  other.sign(Keypair.random());
+  assert.equal(signedBySource(other), false);
+  const signed = build();
+  signed.sign(owner);
+  assert.equal(signedBySource(signed), true);
+});
+
+test("a paused treasury still collects money that has come back, and nothing else", async () => {
+  const keeper = new Keeper({ getLatestLedger: async () => ({ closeTime: 100 }) }, {}, {}, () => {});
+  const sent = [];
+  keeper.treasury = async () => ({ reason: 7 });
+  keeper.sendTreasury = async (method) => (sent.push(method), { hash: "h" });
+  await keeper.tend({ orders: [{ settles_at: 200n }], payouts: [{ id: 1n, due: 1n }] });
+  assert.deepEqual(sent, []);
+  await keeper.tend({ orders: [{ settles_at: 90n }], payouts: [{ id: 1n, due: 1n }] });
+  assert.deepEqual(sent, ["settle"]);
 });

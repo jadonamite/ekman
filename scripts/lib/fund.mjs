@@ -46,7 +46,7 @@ export function keysFrom(seed) {
   return Object.fromEntries(
     ROLES.map((role) => [
       role,
-      Keypair.fromRawEd25519Seed(crypto.createHmac("sha256", seed).update(`ekman:${role}`).digest()),
+      Keypair.fromRawEd25519Seed(crypto.createHmac("sha256", seed).update(`ekman:v2:${role}`).digest()),
     ]),
   );
 }
@@ -162,8 +162,18 @@ export class Fund {
     /** Every data entry, for the names and alerts kept beside the treasuries. */
     this.entries = registry ?? new Map();
     // The fee account came after the first funds, so it is created here when missing.
-    await fundWithFriendbot(this.id("sponsor")).catch((err) => this.log(`Fee account not created yet: ${err.message}`));
+    await this.ensureSponsor();
     this.log(`Fund desk ${this.desk}, ${this.treasuries.size} treasuries`);
+  }
+
+  /** Creates the fee account. Until it exists, owners are not told about it. */
+  async ensureSponsor() {
+    try {
+      await fundWithFriendbot(this.id("sponsor"));
+      this.sponsorReady = true;
+    } catch (err) {
+      this.log(`Fee account not created yet: ${err.message}`);
+    }
   }
 
   async create(desk, cashAsset, shareAsset) {
@@ -276,7 +286,7 @@ export class Fund {
       cashIssuer: this.cashIssuer,
       shareIssuer: this.id("shareIssuer"),
       deskAdmin: this.id("deskAdmin"),
-      sponsor: this.id("sponsor"),
+      sponsor: this.sponsorReady ? this.id("sponsor") : null,
       payees: PAYEES.map((name) => ({ name, address: this.id(name) })),
     };
   }

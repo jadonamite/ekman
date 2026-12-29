@@ -3,13 +3,11 @@ import { after, NextResponse } from "next/server";
 import { rpcServer } from "@/lib/clients";
 import type { Why } from "@/lib/failure";
 import { hostedFund, isTreasuryId, SERVICE_URL } from "@/lib/hosted";
+import { sendAndWait } from "@/lib/send";
 import type { FundConfig } from "@/lib/types";
 import { cashAsset } from "@/lib/wallet";
 
 export const maxDuration = 120;
-
-const WAIT_MS = 105_000;
-const RESEND_MS = 6_000;
 
 /** Only what this site prepares is sent: contract calls, and accepting the dollar. */
 function ours(tx: Transaction, fund: FundConfig): boolean {
@@ -48,48 +46,31 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(10_000),
     }).catch(() => null);
     const answer = (await res?.json().catch(() => null)) as { xdr?: string; error?: string } | null;
-    if (!res?.ok || !answer?.xdr) return refuse(answer?.error ?? "Our fee account did not answer.", res ? 422 : 503, res ? "rejected" : "service");
+    // A fee account that answered gives its own reason, so no general one replaces it.
+    if (!res?.ok || !answer?.xdr) return refuse(answer?.error ?? "Our fee account did not answer.", res ? 422 : 503, res ? undefined : "service");
     tx = new FeeBumpTransaction(answer.xdr, fund.passphrase);
   }
 
   const server = rpcServer(fund);
   const hash = Buffer.from(tx.hash()).toString("hex");
   const expires = Number((tx instanceof FeeBumpTransaction ? tx.innerTransaction : tx).timeBounds?.maxTime ?? 0);
-  const giveUp = Date.now() + WAIT_MS;
-  let nextSend = 0;
-  while (Date.now() < giveUp) {
-    try {
-      // Sent again now and then, because a busy network can drop a transaction it has accepted.
-      if (Date.now() >= nextSend) {
-        const sent = await server.sendTransaction(tx);
-        if (sent.status === "ERROR" && nextSend === 0) {
-          console.error("[tx]", JSON.stringify(sent.errorResult ?? sent.status));
-          return refuse("The testnet did not accept the transaction.", 422, "rejected");
-        }
-        nextSend = Date.now() + RESEND_MS;
+  switch (await sendAndWait(server, tx, { hash, expires })) {
+    case "done":
+      // The service looks at the treasury now instead of at its next round.
+      if (isTreasuryId(treasury)) {
+        after(() => fetch(`${SERVICE_URL}/wake/${treasury}`, { method: "POST", signal: AbortSignal.timeout(8_000) }).catch(() => {}));
       }
-      const result = await server.getTransaction(hash);
-      if (result.status === "SUCCESS") {
-        // The service looks at the treasury now instead of at its next round.
-        if (isTreasuryId(treasury)) {
-          after(() => fetch(`${SERVICE_URL}/wake/${treasury}`, { method: "POST", signal: AbortSignal.timeout(8_000) }).catch(() => {}));
-        }
-        return NextResponse.json({ hash });
-      }
-      if (result.status === "FAILED") {
-        console.error("[tx]", hash, JSON.stringify(result.resultXdr));
-        // A failed transaction changed nothing, so the browser may prepare a new one.
-        return NextResponse.json({ error: "The transaction failed on the network.", failed: true }, { status: 422 });
-      }
-      if (expires && Number(result.latestLedgerCloseTime) > expires) {
-        return refuse("The network did not take the transaction in time.", 422, "expired");
-      }
-    } catch (err) {
-      console.error("[tx]", err);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
+      return NextResponse.json({ hash });
+    case "failed":
+      // A failed transaction changed nothing, so the browser may prepare a new one.
+      return NextResponse.json({ error: "The transaction failed on the network.", failed: true }, { status: 422 });
+    case "refused":
+      return refuse("The testnet did not accept the transaction.", 422, "rejected");
+    case "expired":
+      return refuse("The network did not take the transaction in time.", 422, "expired");
+    default:
+      return refuse("The network has not confirmed this yet.", 504);
   }
-  return refuse("The network has not confirmed this yet.", 504);
 }
 
 /** What became of a transaction that was sent: done, failed, expired without being taken, or not known yet. */

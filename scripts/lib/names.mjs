@@ -64,7 +64,7 @@ export class Names {
     this.byTreasury.set(treasury, name);
     if (old) {
       this.byName.delete(old);
-      await this.fund.record(`n:${old}`, null).catch(() => {});
+      await this.fund.record(`n:${old}`, null).catch((err) => console.error(`Old name ${old} not removed: ${err.message}`));
     }
     return { name };
   }
