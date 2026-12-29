@@ -3,6 +3,7 @@ import { PillLink } from "@/components/kit/PillButton";
 import { ExampleChart } from "@/components/landing/example-chart";
 import { HeroTiles } from "@/components/landing/hero-tiles";
 import { SweepTiming } from "@/components/landing/sweep-timing";
+import { CookieBanner } from "@/components/site/cookie-banner";
 import { LandingFooter } from "@/components/site/landing-footer";
 import { LandingNav } from "@/components/site/landing-nav";
 import { Preloader } from "@/components/site/preloader";
@@ -134,6 +135,7 @@ export default function LandingPage() {
 
         <LandingFooter />
       </main>
+      <CookieBanner />
     </>
   );
 }

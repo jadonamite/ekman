@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CookieBanner } from "@/components/site/cookie-banner";
 import { AppFooter } from "@/components/site/app-footer";
 import { LogoLockup } from "@/components/site/logo";
 
@@ -50,6 +51,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
       </main>
 
       <AppFooter />
+      <CookieBanner />
     </div>
   );
 }

@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { CookieBanner } from "@/components/site/cookie-banner";
 import "./globals.css";
 
 const generalSans = localFont({
@@ -44,7 +43,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${generalSans.variable} ${mono.variable}`}>
       <body className="min-h-screen bg-plane text-ink antialiased">
         {children}
-        <CookieBanner />
       </body>
     </html>
   );
