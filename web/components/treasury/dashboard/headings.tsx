@@ -12,7 +12,7 @@ export function ExampleNote({ hasOwn }: { hasOwn: boolean }) {
       <div className="max-w-xl">
         <h2 className="text-xl font-semibold tracking-tight">This is an example</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
-          It shows a treasury from a test run on 23 December 2026. Yours starts with no scheduled payouts, and only you control it.
+          It shows a treasury from a test run on 29 December 2026. Yours starts with no scheduled payouts, and only you control it.
         </p>
       </div>
       <PillLink href="/treasury">{hasOwn ? "Go to your treasury" : "Open your own"}</PillLink>

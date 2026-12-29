@@ -117,30 +117,28 @@ The service has no database. Its testnet keys are derived from one seed, and the
 ## Proof on testnet
 
 <!-- proof:start -->
-Recorded on 23 December 2026 with a five-minute fund day. The treasury started with 250,000 test dollars and moved 146,350 of them into the stand-in fund on its first sweep.
+Recorded on 29 December 2026 with a five-minute fund day. The treasury started with 250,000 test dollars and moved 146,350 of them into the stand-in fund on its first sweep. All seven payouts were paid within 11 seconds of falling due.
 
 | Contract | Address |
 | --- | --- |
-| Treasury | [`CBHKNV3HZF5B3O6YOHKPZS4IHUSB3X5BQH2EN63H2U7WYZIFVIDRCE7I`](https://stellar.expert/explorer/testnet/contract/CBHKNV3HZF5B3O6YOHKPZS4IHUSB3X5BQH2EN63H2U7WYZIFVIDRCE7I) |
-| Fund desk | [`CDRGIWQHCUGE3N6EQFQGHC3LWV2B636SQIEQD4Z44CJOW3CX2I624I7M`](https://stellar.expert/explorer/testnet/contract/CDRGIWQHCUGE3N6EQFQGHC3LWV2B636SQIEQD4Z44CJOW3CX2I624I7M) |
-| Test dollar | [`CBRK5NSROMHK6SSPP2FBPJ74HATKHUNQJC73CALM5AVMNCCWHNSIWONQ`](https://stellar.expert/explorer/testnet/contract/CBRK5NSROMHK6SSPP2FBPJ74HATKHUNQJC73CALM5AVMNCCWHNSIWONQ) |
-| Fund share | [`CADDC6B7YN3BEO75CMMK7RZRJZ3SL6PMALJGGDECUNCRJSSE4GWVP256`](https://stellar.expert/explorer/testnet/contract/CADDC6B7YN3BEO75CMMK7RZRJZ3SL6PMALJGGDECUNCRJSSE4GWVP256) |
+| Treasury | [`CCSUZJPBOYAB7NK3IDXP4MFLGUKPQFERVXG2MZYQSVZMXZIX6BEJSFSC`](https://stellar.expert/explorer/testnet/contract/CCSUZJPBOYAB7NK3IDXP4MFLGUKPQFERVXG2MZYQSVZMXZIX6BEJSFSC) |
+| Fund desk | [`CABQ7QUP4CJRBFE6HRL7UTCEQK7H6WX4VBMIHXXD7BDXSOCCTYNIO5UC`](https://stellar.expert/explorer/testnet/contract/CABQ7QUP4CJRBFE6HRL7UTCEQK7H6WX4VBMIHXXD7BDXSOCCTYNIO5UC) |
+| Test dollar | [`CCGQUJKY2OYNPICJWWGRIJROW5DHVGFINQYUCZ3RFQQJFGWZCMICKPKQ`](https://stellar.expert/explorer/testnet/contract/CCGQUJKY2OYNPICJWWGRIJROW5DHVGFINQYUCZ3RFQQJFGWZCMICKPKQ) |
+| Fund share | [`CDFJZYMFQCNKAE44OVBPOFPPXCJUBKGDE7OC2Y76VJLR2DGUHVBCLKKJ`](https://stellar.expert/explorer/testnet/contract/CDFJZYMFQCNKAE44OVBPOFPPXCJUBKGDE7OC2Y76VJLR2DGUHVBCLKKJ) |
 
 | Payout | Amount | Due (UTC) | Paid after | Transaction |
 | --- | --- | --- | --- | --- |
-| 1 | 12,400 | 06:13:00 | 8 s | [254cf25b](https://stellar.expert/explorer/testnet/tx/254cf25b25923f44b91740806ee8e8b2cd97ccc75630f589dc9f2a86d0d44956) |
-| 2 | 86,250 | 06:17:30 | 13 s | [b07f5cd3](https://stellar.expert/explorer/testnet/tx/b07f5cd3eabb49751659b4787aabfe858129018abd5cac52113e73b491d1eab8) |
-| 3 | 9,800 | 06:27:30 | 8 s | [7b74a009](https://stellar.expert/explorer/testnet/tx/7b74a0092bd0c7dd728abb5db8efe3fa8d683cf6a385506a678da8e27adfe4e8) |
-| 4 | 41,500 | 06:37:30 | 13 s | [4fc7d1aa](https://stellar.expert/explorer/testnet/tx/4fc7d1aa79aa14d42e3bccb3684c977460685a07492c23f3ef3cb9db7f945fa3) |
-| 5 | 27,300 | 06:52:30 | 8 min 33 s | [f0e5c946](https://stellar.expert/explorer/testnet/tx/f0e5c946cdd4ea6d03cc3bb3360ee64d5aa12d28f66bcc501ebb495b932410c7) |
-| 6 | 38,000 | 07:07:30 | 13 s | [571bfbd4](https://stellar.expert/explorer/testnet/tx/571bfbd4fccbce996acf25f744bfd773c6ccb6e05b25daef348b60ab7f2ba984) |
-| 7 | 19,000 | 07:27:48 | 10 s | [776a3ac7](https://stellar.expert/explorer/testnet/tx/776a3ac7d5dbbd1971591ebe05edea149487636ad9218d4d4f424ef8a2649e29) |
+| 1 | 12,400 | 12:01:00 | 6 s | [93a34871](https://stellar.expert/explorer/testnet/tx/93a34871cd625321916213dd53834efcc215ae6d755a27d8d40894df0866e38c) |
+| 2 | 86,250 | 12:05:30 | 11 s | [ca2e97a6](https://stellar.expert/explorer/testnet/tx/ca2e97a69ac73562df02420c7dbbf8af4e858e3acc03d128b6f73ca948086815) |
+| 3 | 9,800 | 12:15:30 | 11 s | [bc0822c1](https://stellar.expert/explorer/testnet/tx/bc0822c17ea7a0c6a3bb44ec75ca3b89457677c316f8d3fde7380a2cf9c1241b) |
+| 4 | 41,500 | 12:25:30 | 6 s | [9d10be07](https://stellar.expert/explorer/testnet/tx/9d10be07d06a5a26a16e873b16672fb5a92bbd8cb382565e0171b2461415dd2e) |
+| 5 | 27,300 | 12:40:30 | 11 s | [30042adc](https://stellar.expert/explorer/testnet/tx/30042adcddec1da7e1e9cddee85e0cae35b8dd29e4acf8ca7ed62ca3489b5d33) |
+| 6 | 38,000 | 12:55:30 | 11 s | [b7866cf6](https://stellar.expert/explorer/testnet/tx/b7866cf60858b6ebaef6890e284ee417625832954d6e4788fcd5709140fccd27) |
+| 7 | 19,000 | 13:17:21 | 5 s | [5b731d75](https://stellar.expert/explorer/testnet/tx/5b731d75bf6c43d28f1b6a4758e9d05ea7453dd5ca2b1815a4ec2df99478dacc) |
 
-Payout 5 was late because the machine running the keeper lost its internet connection for about twelve minutes. Its cash was already in the treasury. The same outage delayed the redemption for payout 6 past the usual cut-off, and the lead time absorbed the delay.
+After payout 6, the fund froze the treasury ([b3a4c07b](https://stellar.expert/explorer/testnet/tx/b3a4c07b116fefc09ea9e72f1dbd8b2bd151f5d2b71cea990a38d6c3f008372c)) while payout 7 still needed fund shares. `plan()` stopped ordering and reported payout 7 as short by 13,994.80. The fund approved the treasury again ([d3e99f13](https://stellar.expert/explorer/testnet/tx/d3e99f13b20d87a78ec8560eefb2f28251c3ba528a57e5b27b737620a356d923)), and the next sweeps redeemed the shares and paid it.
 
-After payout 6, the fund froze the treasury ([67983415](https://stellar.expert/explorer/testnet/tx/679834158e73b7b5b9f1ddca171ee6e6b87d2c83a5b1fdd078cd5ab7c1b7dee0)) while payout 7 still needed fund shares. `plan()` stopped ordering and reported payout 7 as short by 13,994.80. The fund approved the treasury again ([8df6f3ce](https://stellar.expert/explorer/testnet/tx/8df6f3ce4b9271f8c75ffaa6911b4b92d3d9ea54a02db4521ee5a802490fe32e)), and the next sweeps redeemed the shares and paid it.
-
-`pnpm verify` checks every contract and transaction in [`deployments/testnet.json`](deployments/testnet.json).
+`pnpm verify` checks every contract and transaction in [`deployments/testnet.json`](deployments/testnet.json). The run of 23 December, made with the contracts before the last fixes, is kept in [`deployments/testnet-2026-12-23.json`](deployments/testnet-2026-12-23.json).
 <!-- proof:end -->
 
 ## Tests
