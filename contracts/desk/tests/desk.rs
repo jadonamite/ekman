@@ -10,6 +10,15 @@ use soroban_sdk::{
 
 const ONE: i128 = 10_000_000;
 
+/// Prices the current fund day, first moving on to its cut-off when that is still ahead.
+fn strike(env: &Env, desk: &DeskClient, nav: &i128) {
+    let cal = desk.calendar();
+    let now = env.ledger().timestamp();
+    let cutoff = now - (now - cal.epoch) % cal.day_secs + cal.cutoff_secs;
+    env.ledger().set_timestamp(now.max(cutoff));
+    desk.strike_nav(nav);
+}
+
 fn default_calendar() -> Calendar {
     Calendar {
         epoch: 1_000_000,
@@ -310,7 +319,7 @@ fn settle_too_early_no_nav_twice_and_strike_twice() {
 
     // Strike NAV on day 0, then test striking twice on day 0.
     f.env.ledger().set_timestamp(cal.epoch + 200);
-    desk.strike_nav(&ONE);
+    strike(&f.env, &desk, &ONE);
     assert_eq!(desk.nav_for(&0), Some(ONE));
     assert_eq!(desk.nav_for(&1), None);
     assert_eq!(
@@ -361,7 +370,7 @@ fn freeze_between_order_and_settlement_refunds_cash() {
     assert_eq!(f.cash_client().balance(&inv), 5 * ONE);
     assert_eq!(f.cash_client().balance(&f.desk_id), 25 * ONE);
 
-    desk.strike_nav(&ONE);
+    strike(&f.env, &desk, &ONE);
 
     // Admin freezes investor before settlement.
     desk.freeze(&inv);
@@ -386,7 +395,7 @@ fn clawback_reduces_balance_and_frozen_investor_cannot_redeem() {
 
     f.env.ledger().set_timestamp(cal.epoch + 10);
     let sub = desk.subscribe(&inv, &(50 * ONE));
-    desk.strike_nav(&ONE);
+    strike(&f.env, &desk, &ONE);
 
     f.env.ledger().set_timestamp(sub.settles_at);
     desk.settle(&sub.id);
@@ -415,7 +424,7 @@ fn clawback_reduces_balance_and_frozen_investor_cannot_redeem() {
     assert_eq!(f.share_client().balance(&inv), 0);
     assert_eq!(f.share_client().balance(&f.desk_id), 30 * ONE);
 
-    desk.strike_nav(&ONE);
+    strike(&f.env, &desk, &ONE);
     f.env.ledger().set_timestamp(red.settles_at);
     let settled_red = desk.settle(&red.id);
     assert_eq!(settled_red.status, OrderStatus::Settled);
@@ -437,7 +446,7 @@ fn rounding_against_requester_on_subscribe_and_redeem() {
     let nav_day0 = 10_500_003;
     f.env.ledger().set_timestamp(cal.epoch + 10);
     let sub = desk.subscribe(&inv, &ONE);
-    desk.strike_nav(&nav_day0);
+    strike(&f.env, &desk, &nav_day0);
     assert_eq!(desk.nav(), nav_day0);
 
     f.env.ledger().set_timestamp(sub.settles_at);
@@ -451,7 +460,7 @@ fn rounding_against_requester_on_subscribe_and_redeem() {
     // 9_523_806 * 10_500_003 / 10_000_000 = 9_999_999.157... -> 9_999_999 (rounds down).
     let nav_day1 = 10_500_003;
     let red = desk.redeem(&inv, &expected_shares);
-    desk.strike_nav(&nav_day1);
+    strike(&f.env, &desk, &nav_day1);
 
     f.env.ledger().set_timestamp(red.settles_at);
     let red_settled = desk.settle(&red.id);
@@ -466,14 +475,14 @@ fn rounding_against_requester_on_subscribe_and_redeem() {
         .set_timestamp(cal.epoch + 2 * cal.day_secs + 10);
     let sub2 = desk.subscribe(&inv, &19_999_999);
     let nav_day2 = 19_999_999;
-    desk.strike_nav(&nav_day2);
+    strike(&f.env, &desk, &nav_day2);
     f.env.ledger().set_timestamp(sub2.settles_at);
     let sub2_settled = desk.settle(&sub2.id);
     assert_eq!(sub2_settled.amount_out, ONE);
 
     // Still on day 3 (before cutoff): redeem 1 share, strike day 3 NAV = 19_999_999.
     let red2 = desk.redeem(&inv, &1);
-    desk.strike_nav(&nav_day2);
+    strike(&f.env, &desk, &nav_day2);
     f.env.ledger().set_timestamp(red2.settles_at);
     let red2_settled = desk.settle(&red2.id);
     assert_eq!(red2_settled.amount_out, 1);
@@ -488,13 +497,13 @@ fn desk_without_enough_cash_fails_cleanly_until_topped_up() {
 
     f.env.ledger().set_timestamp(cal.epoch + 10);
     let sub = desk.subscribe(&inv, &(10 * ONE));
-    desk.strike_nav(&ONE);
+    strike(&f.env, &desk, &ONE);
     f.env.ledger().set_timestamp(sub.settles_at);
     desk.settle(&sub.id);
 
     // NAV doubles to 2.00 on day 1; desk only holds 10 cash, redemption needs 20.
     let red = desk.redeem(&inv, &(10 * ONE));
-    desk.strike_nav(&(2 * ONE));
+    strike(&f.env, &desk, &(2 * ONE));
 
     f.env.ledger().set_timestamp(red.settles_at);
     assert_eq!(
@@ -697,6 +706,7 @@ fn auth_non_admin_and_wrong_owner_without_mock_all_auths() {
             sub_invokes: &[],
         },
     }]);
+    env.ledger().set_timestamp(cal.epoch + cal.cutoff_secs);
     desk.strike_nav(&ONE);
 
     // Settlement is permissionless (empty auths).
@@ -798,7 +808,7 @@ fn a_missed_nav_can_be_struck_later() {
     );
 
     f.env.ledger().set_timestamp(order.settles_at + 900);
-    desk.strike_nav(&(2 * ONE));
+    strike(&f.env, &desk, &(2 * ONE));
     assert_eq!(
         desk.try_settle(&order.id).err().unwrap(),
         Ok(DeskError::NavNotStruck)

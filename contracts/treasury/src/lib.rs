@@ -69,6 +69,11 @@ pub struct PauseChanged {
     pub paused: bool,
 }
 
+#[contractevent]
+pub struct InvestingChanged {
+    pub investing: bool,
+}
+
 #[contract]
 pub struct Treasury;
 
@@ -166,19 +171,33 @@ impl Treasury {
         Withdrawn { to, amount }.publish(&env);
     }
 
-    /// Asks the fund for everything back.
-    pub fn redeem_all(env: Env) -> Order {
+    /// Asks the fund for everything back and stops investing, so the cash stays in the
+    /// treasury until `set_investing(true)`. Payouts keep being paid. Returns the order
+    /// placed, or nothing when there are no shares to redeem yet.
+    pub fn redeem_all(env: Env) -> Option<Order> {
         owner_only(&env);
+        storage::set_investing(&env, false);
+        InvestingChanged { investing: false }.publish(&env);
         let config = storage::config(&env);
         desk::settle_due(&env, &config);
-        if storage::orders(&env).len() >= MAX_ORDERS {
-            panic_with_error!(&env, Error::TooManyOrders);
-        }
         let shares = balance(&env, &config.share);
-        if shares == 0 {
-            panic_with_error!(&env, Error::NothingToRedeem);
+        if shares == 0 || storage::orders(&env).len() >= MAX_ORDERS {
+            return None;
         }
-        desk::redeem(&env, &config, shares)
+        Some(desk::redeem(&env, &config, shares))
+    }
+
+    /// Lets spare cash move into the fund again, or keeps it in the treasury.
+    pub fn set_investing(env: Env, investing: bool) {
+        owner_only(&env);
+        storage::set_investing(&env, investing);
+        InvestingChanged { investing }.publish(&env);
+    }
+
+    /// Settles orders that are due without placing new ones. Anyone may call, paused or not,
+    /// so money on its way back from the fund is never stuck.
+    pub fn settle(env: Env) {
+        desk::settle_due(&env, &storage::config(&env));
     }
 
     /// Settles orders that are due, then carries out the current plan. Anyone may call.
@@ -249,6 +268,10 @@ impl Treasury {
 
     pub fn paused(env: Env) -> bool {
         storage::paused(&env)
+    }
+
+    pub fn investing(env: Env) -> bool {
+        storage::investing(&env)
     }
 
     pub fn config(env: Env) -> Config {
@@ -354,6 +377,7 @@ fn make_plan(env: &Env, config: &Config) -> Plan {
         nav,
         allowed,
         paused: storage::paused(env),
+        investing: storage::investing(env),
         pending_cash_in,
         pending_subscriptions,
         inflows: &inflows[..count],

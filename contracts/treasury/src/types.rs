@@ -59,6 +59,8 @@ pub enum Reason {
     /// Too many orders are waiting to settle.
     OrdersFull = 6,
     Paused = 7,
+    /// The owner took the money out of the fund and has not resumed investing.
+    Holding = 8,
 }
 
 /// What the treasury would do now, and the figures behind it.

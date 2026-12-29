@@ -237,3 +237,72 @@ fn payouts_are_on_time_with_three_day_settlement() {
 fn a_day_of_lead_time_survives_a_day_with_no_calls() {
     simulate_seeds(1, 0, true);
 }
+
+/// A treasury with its first subscription settled into shares.
+fn invested() -> World {
+    let w = World::new(100_000, 1, 0);
+    w.env.set_auths(&[]);
+    w.treasury.sweep();
+    w.go(EPOCH + CUTOFF);
+    w.strike(NAV_SCALE);
+    w.go(EPOCH + DAY);
+    w.treasury.sweep();
+    w
+}
+
+#[test]
+fn redeemed_cash_stays_in_the_treasury_until_investing_resumes() {
+    let w = invested();
+    w.env.mock_all_auths();
+    assert!(w.treasury.redeem_all().is_some());
+    w.env.set_auths(&[]);
+    w.go(EPOCH + DAY + CUTOFF);
+    w.strike(NAV_SCALE);
+    w.go(EPOCH + 3 * DAY);
+    assert_eq!(w.treasury.sweep().action, Action::Hold);
+    assert_eq!(w.cash(), 100_000 * ONE);
+
+    w.env.mock_all_auths();
+    w.treasury.set_investing(&true);
+    w.env.set_auths(&[]);
+    assert_eq!(w.treasury.sweep().action, Action::Subscribe);
+}
+
+#[test]
+fn shares_that_arrive_after_redeeming_everything_are_redeemed_too() {
+    let w = World::new(100_000, 1, 0);
+    w.env.set_auths(&[]);
+    w.treasury.sweep();
+    w.env.mock_all_auths();
+    assert!(w.treasury.redeem_all().is_none());
+    w.env.set_auths(&[]);
+    w.go(EPOCH + CUTOFF);
+    w.strike(NAV_SCALE);
+    w.go(EPOCH + DAY);
+    assert_eq!(w.treasury.sweep().action, Action::Redeem);
+}
+
+#[test]
+fn a_paused_treasury_can_still_collect_a_redemption() {
+    let w = invested();
+    w.env.mock_all_auths();
+    w.treasury.set_paused(&true);
+    w.treasury.redeem_all();
+    w.env.set_auths(&[]);
+    w.go(EPOCH + DAY + CUTOFF);
+    w.strike(NAV_SCALE);
+    w.go(EPOCH + 3 * DAY);
+    w.treasury.settle();
+    assert_eq!(w.cash(), 100_000 * ONE);
+    assert!(w.treasury.open_orders().is_empty());
+}
+
+#[test]
+fn the_fund_cannot_price_a_day_before_its_cutoff() {
+    let w = World::new(100_000, 1, 0);
+    w.env.mock_all_auths();
+    w.go(EPOCH + CUTOFF - 1);
+    assert!(w.desk.try_strike_nav(&NAV_SCALE).is_err());
+    w.go(EPOCH + CUTOFF);
+    w.desk.strike_nav(&NAV_SCALE);
+}

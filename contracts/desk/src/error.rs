@@ -21,4 +21,5 @@ pub enum DeskError {
     Overflow = 14,
     BeforeEpoch = 15,
     DayNotOver = 16,
+    BeforeCutoff = 17,
 }

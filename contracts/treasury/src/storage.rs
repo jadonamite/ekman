@@ -12,6 +12,7 @@ enum Key {
     Config,
     Policy,
     Paused,
+    Investing,
     NextPayout,
     Payouts,
     Orders,
@@ -41,6 +42,18 @@ pub fn paused(env: &Env) -> bool {
 
 pub fn set_paused(env: &Env, paused: bool) {
     env.storage().instance().set(&Key::Paused, &paused);
+}
+
+/// Whether spare cash may move into the fund. Off after the owner redeems everything.
+pub fn investing(env: &Env) -> bool {
+    env.storage()
+        .instance()
+        .get(&Key::Investing)
+        .unwrap_or(true)
+}
+
+pub fn set_investing(env: &Env, investing: bool) {
+    env.storage().instance().set(&Key::Investing, &investing);
 }
 
 /// Returns a new payout id, starting at 1.

@@ -22,6 +22,8 @@ pub struct Inputs<'a> {
     /// Whether the fund lets the treasury hold and move shares.
     pub allowed: bool,
     pub paused: bool,
+    /// Off once the owner has asked for everything back.
+    pub investing: bool,
     /// Cash expected from pending redemptions.
     pub pending_cash_in: i128,
     /// Cash inside subscriptions that have not settled.
@@ -99,6 +101,13 @@ pub fn plan(i: &Inputs) -> Result<Plan, Error> {
 
     let (action, reason, amount) = if i.paused {
         (Action::Hold, Reason::Paused, 0)
+    } else if !i.investing {
+        // Shares still held, or arriving later, go back to cash.
+        if i.shares > 0 && i.allowed && i.can_redeem {
+            (Action::Redeem, Reason::Holding, i.shares)
+        } else {
+            (Action::Hold, Reason::Holding, 0)
+        }
     } else if need > 0 {
         if !i.allowed {
             (Action::Hold, Reason::NotAllowed, 0)

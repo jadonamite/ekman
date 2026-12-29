@@ -60,9 +60,14 @@ pub fn strike_nav(env: &Env, nav: i128) -> Result<(), DeskError> {
     }
 
     let cal = storage::calendar(env);
-    let day = calendar::current_day(&cal, env.ledger().timestamp())?;
+    let now = env.ledger().timestamp();
+    let day = calendar::current_day(&cal, now)?;
     if !calendar::is_open_day(&cal, day) {
         return Err(DeskError::ClosedDay);
+    }
+    // Orders for the day must all be in before it is priced.
+    if now < calendar::day_start(&cal, day)? + cal.cutoff_secs {
+        return Err(DeskError::BeforeCutoff);
     }
     if storage::nav_for(env, day).is_some() {
         return Err(DeskError::NavAlreadyStruck);
