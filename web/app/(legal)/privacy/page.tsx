@@ -12,7 +12,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy</h1>
-      <LastUpdated date="23 December 2026" />
+      <LastUpdated date="29 December 2026" />
 
       <h2>Who runs Ekman</h2>
       <p>Ekman is operated by Namite Studio. Location: Remote.</p>
@@ -29,6 +29,17 @@ export default function PrivacyPage() {
         them and nobody can delete them. If you use a test key, it is created in your browser and is never sent to us. If
         you use the Varial wallet, we receive the address you share and the transactions you sign.
       </p>
+
+      <h2>If you turn on email alerts</h2>
+      <p>
+        We use your email address only to send the confirmation and the alerts for your treasury. The emails are delivered
+        by Resend, which receives your address and their contents. Our service has no database: it stores the address
+        encrypted in the data of a Stellar testnet account. Stopping alerts, from the link in any email or from your
+        treasury, removes it from that account, but the encrypted copy remains in the ledger history.
+      </p>
+
+      <h2>If you give your treasury a payment name</h2>
+      <p>The name and the treasury address it points to are public.</p>
 
       <h2>What your browser contacts</h2>
       <p>

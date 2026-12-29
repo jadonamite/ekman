@@ -38,6 +38,12 @@ Three details matter in practice:
 - `plan()` names the first payout that cannot be met on its due date, and by how much.
 - `lead_secs` asks for cash earlier than strictly needed. With one fund day of lead time, `sweep()` can be missed for a whole day and payouts are still made on time.
 
+## Taking money out
+
+`withdraw` sends cash that is already in the treasury. To get back what is in the fund, the owner calls `redeem_all`. It redeems the shares and turns investing off, so the next sweep does not put the cash back. Scheduled payouts are still paid, and `set_investing(true)` starts investing again.
+
+A redemption takes until the fund's next settlement. `settle()` collects it, anyone can call it, and it works while the treasury is paused.
+
 ### What it does not do
 
 Someone has to call `sweep()` once between each settlement and the next cut-off. If nobody does for longer than the lead time, a payout can be late. A payout added too late for the fund to respond, a freeze, or a price fall larger than the margin can also leave a payout short. In each case the shortage shows in `plan()` and on the dashboard.
@@ -46,15 +52,15 @@ Someone has to call `sweep()` once between each settlement and the next cut-off.
 
 | Caller | Can do |
 | --- | --- |
-| Anyone | `sweep`, and `pay` for a payout that is due. Money can only go to the fund desk or to the payee stored for that payout |
-| Owner | Add and cancel payouts, change the policy, pause, withdraw, redeem everything |
-| Fund admin | Approve, freeze and claw back holders, set the daily price |
+| Anyone | `sweep`, `settle`, and `pay` for a payout that is due. Money can only go to the fund desk or to the payee stored for that payout |
+| Owner | Add and cancel payouts, change the policy, pause, withdraw, redeem everything, turn investing on or off |
+| Fund admin | Approve, freeze and claw back holders, set the daily price once the day's cut-off has passed |
 
 The addresses of the cash, share and desk contracts cannot change after deployment.
 
 ## How to run it
 
-You need Node 22.13+, pnpm, Rust 1.91+ with the `wasm32v1-none` target, and the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli). If one is missing, the demo tells you the command that installs it. The demo needs no environment variables and no wallet.
+You need Node 22.18+, pnpm, Rust 1.91+ with the `wasm32v1-none` target, and the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli). If one is missing, the demo tells you the command that installs it. The demo needs no environment variables and no wallet.
 
 ```bash
 git clone https://github.com/jadonamite/ekman && cd ekman
@@ -87,7 +93,9 @@ The service creates its own fund on testnet the first time, which takes two to t
 
 ## The hosted version
 
-On [the hosted site](https://ekman.namite.xyz/treasury) each visitor opens their own treasury, which starts empty. **Get test USDC** puts 250,000 test dollars in the visitor's wallet, and **Add money** moves any amount of them into the treasury with an ordinary token transfer. The visitor is the owner: they add and cancel payouts, sweep and withdraw. They sign with the Varial wallet, or with a test key that is created in the browser and never leaves it.
+On [the hosted site](https://ekman.namite.xyz/treasury) each visitor opens their own treasury, which starts empty. **Get test USDC** puts 250,000 test dollars in the visitor's wallet, and **Add money** moves any amount of them into the treasury with an ordinary token transfer. The visitor is the owner: they add and cancel payouts, sweep and withdraw. They can also take everything out of the fund, pause the treasury and change its rules. They sign with the Varial wallet, or with a test key that is created in the browser and never leaves it.
+
+Ekman pays the network fee for an owner's actions on their own treasury, so the wallet needs no XLM for them. An owner can give the treasury a payment name such as `acme*ekman.namite.xyz`, and can ask for an email when money is added, a sweep runs or a payout goes out. Both requests are signed by the owner, and alerts start only after the address is confirmed.
 
 `scripts/service.mjs` does the rest. It deploys the treasury with the visitor as owner, has the stand-in fund approve it, prices the fund, and calls `sweep` and `pay` when they are due. Those two calls are open to anyone, so the service never needs an owner's key. It also hands out the test dollars, once a day per owner.
 
@@ -97,6 +105,9 @@ The service has no database. Its testnet keys are derived from one seed, and the
 | --- | --- | --- |
 | `EKMAN_SEED` | service | Random text of 32 characters or more. Render generates it from [`render.yaml`](render.yaml) |
 | `EKMAN_CASH_ISSUER` | service | Issuer of the USDC that treasuries hold. If it is not set, the fund issues its own test dollar and hands it out through **Get test USDC** |
+| `RESEND_API_KEY` | service | Key for sending alert emails through Resend. Without it, alerts are off |
+| `EKMAN_MAIL_FROM` | service | Sender of alert emails |
+| `EKMAN_SITE_URL` | service | Address of the site, for links in alert emails |
 | `PORT` | service | Port to listen on, 4311 by default |
 | `STELLAR_RPC_URL`, `STELLAR_HORIZON_URL` | service, scripts | Other testnet servers to use |
 | `NEXT_PUBLIC_EKMAN_SERVICE_URL` | web | Address of the service. Without it `/treasury` shows your local deployment, or the recorded run |
@@ -149,6 +160,8 @@ deployments            recorded testnet deployment
 
 ## More
 
+- [docs/LIMITATIONS.md](docs/LIMITATIONS.md): what is not handled yet
+- [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md): who is trusted, and what each key can do
 - [CONTRIBUTING.md](CONTRIBUTING.md): setup, how the parts fit, tests, and where a real fund plugs in
 - [INTEGRATION.md](INTEGRATION.md): how another product could use Ekman, and what is missing
 

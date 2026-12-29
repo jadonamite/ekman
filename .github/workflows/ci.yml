@@ -31,6 +31,9 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - name: No Stellar secret keys in tracked files
+        run: |
+          if git grep -nE '(^|[^A-Z0-9])S[A-D][A-Z2-7]{54}($|[^A-Z0-9])'; then exit 1; fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:scripts
       - run: pnpm --filter @ekman/web typecheck

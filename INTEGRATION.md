@@ -21,11 +21,13 @@ After that, the product makes these calls:
 | `add_payout(payee, amount, due) -> id` | Owner | Schedules a payment. Up to 50 payouts can be waiting at once |
 | `cancel_payout(id)` | Owner | Removes a scheduled payout |
 | `withdraw(to, amount)` | Owner | Takes cash out |
-| `redeem_all()` | Owner | Asks the fund to turn every share back into cash |
+| `redeem_all()` | Owner | Asks the fund to turn every share back into cash, and turns investing off |
+| `set_investing(bool)` | Owner | Lets spare cash move into the fund again, or keeps it in the treasury |
 | `set_policy(policy)`, `set_paused(bool)` | Owner | Changes the margin, lead time and minimum sweep, or pauses the treasury |
 | `sweep() -> Plan` | Anyone | Settles due orders, then moves cash into or out of the fund as the plan says |
+| `settle()` | Anyone | Settles due orders without placing new ones, also while paused |
 | `pay(id)` | Anyone | Pays a payout that is due. The money can only go to the stored payee |
-| `plan()`, `payouts()`, `open_orders()`, `history()`, `policy()`, `paused()`, `config()` | Read only | Show the treasury's state. `plan()` names the first payout that would be short, and by how much |
+| `plan()`, `payouts()`, `open_orders()`, `history()`, `policy()`, `paused()`, `investing()`, `config()` | Read only | Show the treasury's state. `plan()` names the first payout that would be short, and by how much |
 
 Money comes in with an ordinary token transfer to the treasury's address. No call is needed.
 
@@ -39,7 +41,7 @@ Because `sweep` and `pay` are open to anyone, the product's keeper never holds t
 
 **The keeper as a library.** `scripts/lib/keeper.mjs` is a class that watches one treasury, and the hosted service already runs one per treasury in a single process. It also prices the stand-in fund, so that part would come out before it could run inside another product's backend.
 
-**The hosted service as an API.** `scripts/service.mjs` already answers HTTP: `POST /treasuries` opens a treasury for an owner, `GET /treasuries/:id` describes it, `POST /wake/:id` asks the keeper to look again, and `/usdc` hands out test dollars. It works as a testnet API, but it has no authentication, no rate limits beyond the faucet's daily cap, and it creates its own stand-in fund. It is not a base for a production API without that work.
+**The hosted service as an API.** `scripts/service.mjs` already answers HTTP: `POST /treasuries` opens a treasury for an owner, `GET /treasuries/:id` describes it, `POST /wake/:id` asks the keeper to look again, `/usdc` hands out test dollars, `/names` and `/alerts` take requests signed by the owner, and `/sponsor` pays fees for owners' signed actions. It works as a testnet API with rate limits on openings, test dollars, sponsored actions and emails. It has no API keys or accounts, and it creates its own stand-in fund. It is not a base for a production API without that work.
 
 ## What is missing
 

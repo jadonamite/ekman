@@ -6,7 +6,7 @@ This guide covers setting up the repo, how its parts connect, how to run the tes
 
 You need:
 
-- Node 22.13 or later, and pnpm
+- Node 22.18 or later, and pnpm
 - Rust 1.91 or later, with the `wasm32v1-none` target (`rustup target add wasm32v1-none`)
 - The [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli)
 
@@ -62,7 +62,7 @@ The dashboard lives in `web/components/treasury`:
 | `pnpm test:scripts` | Service, keeper, faucet and transaction tests |
 | `pnpm --filter @ekman/web test` | Dashboard logic: cash split, graphs, receipt barcode, error messages |
 | `pnpm --filter @ekman/web typecheck` | TypeScript across the web app |
-| `pnpm --filter @ekman/web build` | Production build, which also runs the linter |
+| `pnpm --filter @ekman/web build` | Production build, which also checks types |
 | `pnpm verify` | Checks every contract and transaction in `deployments/testnet.json` on chain. Needs network access, no keys |
 
 Run the first four before opening a pull request. The contract tests take a few minutes because of the simulations.

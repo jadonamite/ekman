@@ -23,3 +23,6 @@ services:
         value: "24"
       - key: EKMAN_SEED
         generateValue: true
+      # Set in the dashboard. Email alerts are off without it.
+      - key: RESEND_API_KEY
+        sync: false
