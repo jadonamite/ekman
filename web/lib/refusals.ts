@@ -3,6 +3,7 @@ const PAUSED = "The treasury is paused. The owner must resume it before this act
 /** The treasury's own error codes, by the method that raises them. */
 const ERRORS: Record<string, Record<number, string>> = {
   sweep: { 1: PAUSED },
+  set_policy: { 3: "The safety margin cannot be negative and the minimum move must be above zero." },
   pay: {
     1: PAUSED,
     8: "That payout is no longer scheduled. Reload the page to see the current list.",
@@ -22,7 +23,7 @@ const ERRORS: Record<string, Record<number, string>> = {
   },
   withdraw: {
     2: "Enter an amount greater than zero.",
-    10: "There is not enough cash in the treasury. The remaining balance is in the fund.",
+    10: "There is not enough cash in the treasury. Take everything out of the fund first.",
   },
 };
 

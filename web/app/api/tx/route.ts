@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { readClient, rpcServer } from "@/lib/clients";
 import { withHeadroom } from "@/lib/headroom";
 import { hostedFund, hostedOwner, isTreasuryId, SERVICE_URL } from "@/lib/hosted";
-import { readAmount, readDeposit, readPayout, readRecipient } from "@/lib/payout-input";
+import { readAmount, readDeposit, readPayout, readPolicy, readRecipient, readSwitch } from "@/lib/payout-input";
 import { ActionError, explain, fail, refusal } from "@/lib/refusals";
 import { testnetAnswers } from "@/lib/testnet";
 import type { Why } from "@/lib/failure";
@@ -36,6 +36,10 @@ const ACTIONS: Record<string, Action> = {
   cancel: { method: "cancel_payout", args: (_, body) => payoutId(body) },
   pay: { method: "pay", args: (_, body) => payoutId(body) },
   sweep: { method: "sweep", args: () => null },
+  "redeem-all": { method: "redeem_all", args: () => null },
+  investing: { method: "set_investing", args: (_, body) => ({ investing: readSwitch(body.on) }) },
+  pause: { method: "set_paused", args: (_, body) => ({ paused: readSwitch(body.on) }) },
+  policy: { method: "set_policy", args: (_, body) => readPolicy(body) },
   deposit: { method: "transfer", on: "cash", args: readDeposit },
   withdraw: {
     method: "withdraw",

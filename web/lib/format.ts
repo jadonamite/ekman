@@ -128,6 +128,16 @@ export function describeNextMove(
         headline: "Wait for open orders to settle",
         why: "The treasury has reached its limit for open orders. The next order can be placed when an existing order settles.",
       };
+    case "Holding":
+      return plan.action === "Redeem"
+        ? {
+            headline: `Redeem ${formatUnits(plan.amount)} shares before ${by}`,
+            why: "You asked for everything back, so the remaining shares return to cash.",
+          }
+        : {
+            headline: keep,
+            why: "Investing is off. Cash stays in the treasury until you resume it.",
+          };
     case "Paused":
       return {
         headline: "Paused by the owner",

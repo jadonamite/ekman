@@ -18,6 +18,7 @@ function overview(cash: number, shares: number, extra: Partial<Overview["plan"]>
   return {
     policy: { margin: usd(1_000), leadSecs: HOUR, minSweep: usd(100) },
     paused: false,
+  investing: true,
     calendar: CAL,
     nav: "10000000",
     plan: {

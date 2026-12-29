@@ -12,6 +12,7 @@ export const REASONS = [
   "NotAllowed",
   "OrdersFull",
   "Paused",
+  "Holding",
 ] as const;
 export const KINDS = [
   "Subscribed",
@@ -128,6 +129,8 @@ export interface Overview {
   plan: Plan;
   policy: Policy;
   paused: boolean;
+  /** Off once the owner has taken everything out of the fund. */
+  investing: boolean;
   calendar: Calendar;
   nav: string;
 }

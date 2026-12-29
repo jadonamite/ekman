@@ -16,6 +16,7 @@ const EXAMPLE: ChartInput = {
   days: 14,
   overview: {
     paused: false,
+    investing: true,
     nav: "10000000",
     calendar: { epoch: EPOCH, daySecs: DAY, cutoffSecs: 15 * HOUR, settleDays: 1, closedMask: 0 },
     policy: { margin: units(8_000), leadSecs: HOUR, minSweep: units(1_000) },

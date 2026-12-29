@@ -126,10 +126,11 @@ async function readSnapshot(source: "local" | "testnet", cfg: DeploymentConfig):
   const [overview, payouts, openOrders, history] = await Promise.all([
     panel(async () => {
       const [t, d] = await Promise.all([treasury(), desk()]);
-      const [plan, policy, paused, calendar, nav] = await Promise.all([
+      const [plan, policy, paused, investing, calendar, nav] = await Promise.all([
         view<Raw>(t, "plan"),
         view<Raw>(t, "policy"),
         view<boolean>(t, "paused"),
+        view<boolean>(t, "investing"),
         view<Raw>(d, "calendar"),
         view<bigint>(d, "nav"),
       ]);
@@ -137,6 +138,7 @@ async function readSnapshot(source: "local" | "testnet", cfg: DeploymentConfig):
         plan: decodePlan(plan),
         policy: decodePolicy(policy),
         paused,
+        investing,
         calendar: decodeCalendar(calendar),
         nav: nav.toString(),
       };

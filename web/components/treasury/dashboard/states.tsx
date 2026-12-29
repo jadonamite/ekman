@@ -26,6 +26,9 @@ export function States({ overview, snap, zone }: { overview: Overview; snap: Tre
           Add cash to the treasury to cover the difference.
         </State>
       )}
+      {!overview.investing && (
+        <State title="Investing is off">Cash coming out of the fund stays in the treasury until you resume investing.</State>
+      )}
       {paused && <State title="The treasury is paused">No sweeps or payouts will be processed until the owner resumes it.</State>}
     </>
   );

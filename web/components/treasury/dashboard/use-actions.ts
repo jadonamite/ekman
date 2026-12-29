@@ -66,7 +66,7 @@ export function useActions({
     } catch (err) {
       if (!(err instanceof Failure)) console.error("[action]", err);
       const failure = err instanceof Failure ? err : new Failure("site");
-      const inForm = next.name === "add" || next.name === "withdraw" || next.name === "deposit";
+      const inForm = next.name === "add" || next.name === "withdraw" || next.name === "deposit" || next.name === "policy";
       if (failure.why === "refused" && inForm) {
         setPopup(false);
         return failure.message;

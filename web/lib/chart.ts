@@ -71,6 +71,7 @@ export function projectFundDays(input: ChartInput): ChartModel {
     minSweep: BigInt(policy.minSweep),
     allowed: !plan.frozen,
     paused: false,
+    investing: overview.investing,
   };
   const h: Holdings = {
     cash: BigInt(plan.cash),

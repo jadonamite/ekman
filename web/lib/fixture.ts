@@ -138,6 +138,7 @@ export function fixtureSnapshot(scenario?: string | null): TreasurySnapshot {
         plan,
         policy: { margin: rules.margin.toString(), leadSecs: rules.leadSecs, minSweep: rules.minSweep.toString() },
         paused,
+        investing: true,
         calendar,
         nav: rules.nav.toString(),
       },

@@ -52,3 +52,16 @@ export async function readDeposit(cfg: FundConfig, body: Record<string, unknown>
   if (amount > held) fail(`Your wallet has ${formatUnits(held)} ${cfg.cashCode}. Enter that amount or less.`);
   return { from: String(body.source), to: String(body.treasury), amount };
 }
+
+export function readSwitch(input: unknown): boolean {
+  if (typeof input !== "boolean") fail("Choose on or off.");
+  return input as boolean;
+}
+
+/** The rules form: a safety margin and minimum move in dollars, and a lead time in minutes. */
+export function readPolicy(body: Record<string, unknown>) {
+  const minutes = Number(body.leadMinutes);
+  if (!Number.isInteger(minutes) || minutes < 0 || minutes > 525_600) fail("Enter the lead time in whole minutes.");
+  const margin = String(body.margin ?? "").trim() === "0" ? 0n : readAmount(body.margin);
+  return { policy: { margin, lead_secs: BigInt(minutes * 60), min_sweep: readAmount(body.minSweep) } };
+}

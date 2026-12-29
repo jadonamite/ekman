@@ -40,6 +40,27 @@ export function actionText(path: string, body: object, snap: TreasurySnapshot): 
       return { done: "Payout cancelled", note: "This payout has been removed from the schedule.", failed: "Payout not cancelled", fields: scheduled };
     case "pay":
       return { done: "Payout sent", note: "The payment has been sent to the payee.", failed: "Payout not sent", fields: scheduled };
+    case "redeem-all":
+      return { done: "Taking everything out", note: "Investing is off. The cash arrives when the fund settles.", failed: "Nothing was taken out", fields: [] };
+    case "investing":
+      return values.on
+        ? { done: "Investing resumed", note: "The next sweep moves spare cash into the fund.", failed: "Investing not resumed", fields: [] }
+        : { done: "Investing stopped", note: "Cash now stays in the treasury.", failed: "Investing not stopped", fields: [] };
+    case "pause":
+      return values.on
+        ? { done: "Treasury paused", note: "No sweeps or payouts happen until you resume it.", failed: "Treasury not paused", fields: [] }
+        : { done: "Treasury resumed", note: "Sweeps and payouts run again.", failed: "Treasury not resumed", fields: [] };
+    case "policy":
+      return {
+        done: "Rules saved",
+        note: "The next sweep follows them.",
+        failed: "Rules not saved",
+        fields: [
+          ["Safety margin", `${values.margin} ${snap.cashCode}`],
+          ["Minimum move", `${values.minSweep} ${snap.cashCode}`],
+          ["Lead time", `${values.leadMinutes} minutes`],
+        ],
+      };
     case "test-usdc": {
       const amount = `${(NETWORK.testCash ?? 0).toLocaleString("en-US")}.00 ${snap.cashCode}`;
       return {

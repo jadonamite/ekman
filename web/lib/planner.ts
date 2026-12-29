@@ -34,6 +34,8 @@ export interface Rules {
   minSweep: bigint;
   allowed: boolean;
   paused: boolean;
+  /** Unset means investing. */
+  investing?: boolean;
 }
 
 export interface Decision {
@@ -84,6 +86,12 @@ export function decide(h: Holdings, r: Rules, now: number): Decision {
   let amount = 0n;
   if (r.paused) {
     reason = "Paused";
+  } else if (r.investing === false) {
+    reason = "Holding";
+    if (h.shares > 0n && r.allowed && h.orders.length < MAX_ORDERS) {
+      action = "Redeem";
+      amount = h.shares;
+    }
   } else if (need > 0n) {
     if (!r.allowed) reason = "NotAllowed";
     else if (h.shares === 0n) reason = "AwaitingShares";

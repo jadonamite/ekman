@@ -8,6 +8,7 @@ import { txUrl } from "@/lib/format";
 import { NETWORK } from "@/lib/network";
 import type { TreasurySnapshot } from "@/lib/types";
 import { BalanceSections } from "./dashboard/balance-sections";
+import { Controls } from "./dashboard/controls";
 import { Balance, ExampleNote, NextMove, NotDeployed, ReadAt } from "./dashboard/headings";
 import { OverviewGrid } from "./dashboard/overview-grid";
 import { PayoutsSection } from "./dashboard/payouts-section";
@@ -87,7 +88,7 @@ export function TreasuryDashboard({ initial, scenario, base }: { initial: Treasu
               {onBalance ? (
                 <Balance snap={snap} overview={overview}>
                   {addMoney(true)}
-                  {canMove && !empty && !overview.paused && form !== "withdraw" && (
+                  {canMove && !empty && form !== "withdraw" && (
                     <PillButton variant="ghost" chip={false} onClick={() => setForm("withdraw")} disabled={pending !== null}>
                       Withdraw
                     </PillButton>
@@ -181,6 +182,8 @@ export function TreasuryDashboard({ initial, scenario, base }: { initial: Treasu
                 run={run}
               />
             )}
+
+            {onBalance && canMove && <Controls overview={overview} cashCode={snap.cashCode} pending={pending} send={send} run={run} />}
 
             {onBalance && (
               <BalanceSections
